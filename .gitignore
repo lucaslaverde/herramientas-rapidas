@@ -3,3 +3,4 @@ tools/codigos-privados.txt
 .vercel
 .netlify
 node_modules
+deploy.log

@@ -1,6 +1,19 @@
 [build]
   publish = "."
 
+# Archivos internos: no se sirven al público
+[[redirects]]
+  from = "/tools/*"
+  to = "/"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/README.md"
+  to = "/"
+  status = 404
+  force = true
+
 [[headers]]
   for = "/shared/*"
   [headers.values]

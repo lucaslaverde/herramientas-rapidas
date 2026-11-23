@@ -13,8 +13,6 @@ window.MA_CONFIG = {
   contactEmail: "",
   // Hashes SHA-256 de los códigos Pro válidos. Genéralos con:  node tools/generar-codigos.mjs 50
   proCodeHashes: [
-    // Código de prueba "PRUEBA-PRO-2026" (bórralo antes de vender)
-    "e7a4bcae1e3bcd084aa202b88550116069aafc998158d3e3de7cdc506e37229e"
   ],
 
   // ---- Anuncios (Google AdSense) ----

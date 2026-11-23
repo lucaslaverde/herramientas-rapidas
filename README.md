@@ -62,7 +62,7 @@ Compra un dominio corto (en Namecheap, Cloudflare o Dondominio) y conéctalo en 
    - Los códigos en texto quedan en `C:\Users\PC\micro-apps-CODIGOS-PRIVADOS.txt`, **fuera** del sitio. Nunca los publiques.
 3. En Gumroad o Lemon Squeezy, entrega un código por compra. Gumroad: "Content", o un mensaje de agradecimiento con el código.
 4. Pega el enlace de pago en `payLink` y vuelve a publicar.
-5. **Borra el código de prueba** (`PRUEBA-PRO-2026`) de `config.js` antes de vender.
+5. (El código de prueba ya se eliminó: no hay ningún código Pro válido hasta que generes los tuyos.)
 
 Atajo: si compartes `https://tu-dominio.com/?pro=CODIGO`, el Pro se activa con solo abrir el enlace.
 
