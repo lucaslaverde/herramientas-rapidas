@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Política de privacidad y cookies</title>
+<meta name="description" content="Cómo tratamos tus datos: las herramientas funcionan en tu navegador y no recogemos tus archivos ni tus cálculos.">
+<meta name="robots" content="noindex,follow">
+<link rel="stylesheet" href="../shared/style.css">
+<style>.legal{max-width:780px}.legal h2{margin-top:28px}.legal li{margin-bottom:6px}</style>
+</head>
+<body>
+<main class="wrap legal">
+  <section class="hero"><h1>Política de privacidad y cookies</h1><p class="muted">Última actualización: <span id="upd"></span></p></section>
+
+  <h2>1. Responsable</h2>
+  <p>El responsable de este sitio web es <b class="owner"></b><span class="ownerId"></span>. Puedes contactar escribiendo a <span class="contact"></span>.</p>
+
+  <h2>2. Tus archivos y tus datos no salen de tu dispositivo</h2>
+  <p>Todas las herramientas funcionan <b>dentro de tu navegador</b>. Los PDF, imágenes, textos, cifras y demás datos que introduces <b>no se envían a nuestros servidores</b> ni los almacenamos.</p>
+  <p>Para tu comodidad, algunas herramientas guardan tus últimos datos (por ejemplo, los de tu factura o tu CV) en el almacenamiento local de tu navegador (<i>localStorage</i>). Esa información solo está en tu dispositivo y puedes borrarla cuando quieras desde los ajustes del navegador.</p>
+
+  <h2>3. Qué datos tratamos</h2>
+  <ul>
+    <li><b>Datos técnicos de acceso</b>: nuestro proveedor de alojamiento (Netlify, Inc.) registra datos técnicos como la dirección IP y el navegador para servir la web y protegerla de abusos.</li>
+    <li><b>Estadísticas de uso</b>: si están activadas, usamos GoatCounter, un servicio de estadísticas que no usa cookies ni identifica a las personas.</li>
+    <li><b>Publicidad</b>: si se muestra publicidad, lo hace Google AdSense, que puede usar cookies propias y de terceros. Consulta el apartado 5.</li>
+    <li><b>Compras de la versión Pro</b>: el pago lo gestiona la plataforma de pago indicada en el momento de la compra, que trata tus datos de pago según su propia política. Nosotros no vemos los datos de tu tarjeta.</li>
+    <li><b>Tipos de cambio</b>: el conversor de divisas consulta un servicio externo (ExchangeRate-API) que recibe tu dirección IP para responder.</li>
+  </ul>
+
+  <h2>4. Base legal y derechos</h2>
+  <p>Tratamos los datos técnicos por interés legítimo (prestar el servicio y su seguridad) y la publicidad personalizada solo con tu consentimiento. Puedes ejercer tus derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo al contacto indicado arriba. También puedes reclamar ante la autoridad de protección de datos de tu país (en España, la AEPD).</p>
+
+  <h2>5. Cookies</h2>
+  <p>Este sitio no usa cookies propias. Si la publicidad está activada, <b>Google y sus socios</b> pueden usar cookies para mostrar anuncios basados en tus visitas a este y a otros sitios. Puedes gestionar o retirar tu consentimiento en el aviso de cookies y desactivar la publicidad personalizada en <a href="https://adssettings.google.com" target="_blank" rel="noopener">la configuración de anuncios de Google</a>. Más información: <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">cómo usa Google los datos de los sitios web que utilizan sus servicios</a>.</p>
+
+  <h2>6. Cambios</h2>
+  <p>Podemos actualizar esta política. Publicaremos aquí cualquier cambio, con su fecha.</p>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+  const C = MA.config;
+  document.querySelectorAll(".owner").forEach(e => e.textContent = C.ownerName || C.brand);
+  document.querySelectorAll(".ownerId").forEach(e => e.textContent = C.ownerId ? ` (${C.ownerId})` : "");
+  document.querySelectorAll(".contact").forEach(e => e.innerHTML = C.contactEmail ? `<a href="mailto:${MA.esc(C.contactEmail)}">${MA.esc(C.contactEmail)}</a>` : "el formulario de contacto");
+  document.getElementById("upd").textContent = "noviembre de 2026";
+</script>
+</body>
+</html>

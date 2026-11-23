@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Página no encontrada</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/shared/style.css">
+</head>
+<body data-root="/">
+<main class="wrap">
+  <section class="hero">
+    <h1>Esta página no existe</h1>
+    <p>Puede que el enlace esté mal escrito o que la herramienta haya cambiado de dirección. Aquí tienes todas las herramientas:</p>
+  </section>
+  <div class="apps" id="apps"></div>
+</main>
+<script src="/shared/config.js"></script>
+<script src="/shared/core.js"></script>
+<script>
+  document.getElementById("apps").innerHTML = MA.APPS.map(a => `<a class="card app-card" href="/${a.slug}/"><div class="ico" aria-hidden="true">${a.ico}</div><h2>${MA.esc(a.name)}</h2><p>${MA.esc(a.desc)}</p></a>`).join("");
+</script>
+</body>
+</html>

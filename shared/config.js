@@ -20,5 +20,14 @@ window.MA_CONFIG = {
   adsenseSlot: "",     // id del bloque de anuncio
 
   // ---- Donaciones (Ko-fi, Buy Me a Coffee, PayPal.me) ----
-  donateLink: ""
+  donateLink: "",
+
+  // ---- Estadísticas de visitas sin cookies (gratis en goatcounter.com) ----
+  // Crea una cuenta y pon aquí tu código. Ej: si tu panel es https://micuenta.goatcounter.com -> "micuenta"
+  goatcounter: "",
+
+  // ---- Datos legales (necesarios para AdSense y para cumplir la ley) ----
+  ownerName: "",       // tu nombre o el de tu empresa
+  ownerId: "",         // NIF / RFC / NIT (opcional si no facturas como empresa)
+  ownerCountry: "España"
 };

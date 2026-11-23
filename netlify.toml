@@ -15,6 +15,11 @@
   force = true
 
 [[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
   for = "/shared/*"
   [headers.values]
     Cache-Control = "public, max-age=3600"

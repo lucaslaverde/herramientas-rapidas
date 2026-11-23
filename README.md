@@ -50,9 +50,18 @@ npx vercel login
 npx vercel --prod
 ```
 
-### 2. Dominio (≈10 €/año, recomendado)
-Compra un dominio corto (en Namecheap, Cloudflare o Dondominio) y conéctalo en Netlify o Vercel
-(Domain settings → Add domain). Después pon el dominio en `siteUrl` dentro de `shared/config.js`.
+### 2. Poner la dirección real (obligatorio para el SEO)
+Pon la dirección pública en `siteUrl` dentro de `shared/config.js` (al principio vale la gratuita `https://xxx.netlify.app`) y ejecuta:
+```
+node tools/seo.mjs
+```
+Así se actualizan las URL canónicas, la imagen para compartir, `sitemap.xml` y `robots.txt` de las 21 páginas. Vuelve a publicar.
+Cuando ganes dinero, compra un dominio propio (≈10 €/año), conéctalo en Netlify (Domain settings → Add domain) y repite este paso.
+
+### 2b. Datos legales y estadísticas (gratis)
+- En `config.js` rellena `ownerName`, `contactEmail` y `ownerCountry`: aparecen en `/privacidad/` y `/aviso-legal/`. AdSense las exige.
+  Son plantillas generales: revísalas si tienes empresa o dudas legales.
+- Crea una cuenta gratis en https://www.goatcounter.com y pon tu código en `goatcounter`. Verás las visitas por herramienta, sin cookies.
 
 ### 3. Cobrar la versión Pro
 1. Crea un producto de **4,99 €** en **Lemon Squeezy** o **Gumroad**. Ambos gestionan el IVA europeo por ti.
@@ -71,7 +80,14 @@ Atajo: si compartes `https://tu-dominio.com/?pro=CODIGO`, el Pro se activa con s
 > el siguiente paso es validar las licencias con la API de Lemon Squeezy desde una función serverless.
 
 ### 4. Anuncios
-Cuando el dominio tenga algo de tráfico y contenido, solicita **Google AdSense**. Después pon `adsenseClient` y `adsenseSlot` en `config.js`.
+Cuando el sitio tenga algo de tráfico, solicita **Google AdSense**. Después pon `adsenseClient` y `adsenseSlot` en `config.js`.
+Para las visitas de Europa, Google exige un aviso de consentimiento certificado: actívalo gratis en AdSense → Privacidad y mensajes → RGPD.
+
+## Qué incluye cada página (SEO y conversión)
+- Preguntas frecuentes visibles con datos estructurados (FAQPage), que pueden aparecer desplegadas en Google.
+- Datos estructurados WebApplication, URL canónica, Open Graph e imagen `og.png` para que se vea bien al compartir.
+- «También te puede servir»: 3 herramientas relacionadas y botones para compartir (WhatsApp, X, Facebook).
+- App instalable (manifest y service worker) que funciona sin conexión.
 
 ### 5. Conseguir tráfico (aquí está el dinero)
 - Da de alta el sitio en **Google Search Console** y envía `sitemap.xml` (cambia antes `tu-dominio.com` por tu dominio).

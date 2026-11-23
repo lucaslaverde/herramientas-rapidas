@@ -145,9 +145,10 @@
 
     body.prepend(el(`
       <header class="ma-header"><div class="wrap">
-        <a class="ma-brand" href="${root}"><i aria-hidden="true"></i>${esc(C.brand || "Herramientas")}</a>
+        <a class="ma-brand" href="${root}"><i aria-hidden="true"></i><span class="ma-bname">${esc(C.brand || "Herramientas")}</span></a>
         ${app ? `<span class="ma-sep">/</span><span class="ma-apptitle">${esc(app.name)}</span>` : ""}
         <span class="ma-spacer"></span>
+        <button class="btn small ghost ma-install" id="ma-install" type="button">Instalar</button>
         <span id="ma-pro-slot"></span>
       </div></header>`));
 
@@ -164,6 +165,24 @@
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
     }
 
+    // Herramientas relacionadas (misma categoría primero) + compartir
+    if (main && app) {
+      const rel = [...APPS.filter(a => a.cat === app.cat && a.slug !== current), ...APPS.filter(a => a.cat !== app.cat)].slice(0, 3);
+      const url = location.origin + location.pathname, txt = `${app.name} gratis y sin registro: `;
+      main.appendChild(el(`
+        <section class="ma-related no-print">
+          <h2>También te puede servir</h2>
+          <div class="apps">${rel.map(a => `<a class="card app-card" href="${root}${a.slug}/"><div class="ico" aria-hidden="true">${a.ico}</div><h2>${esc(a.name)}</h2><p>${esc(a.desc)}</p></a>`).join("")}</div>
+          <div class="ma-share">¿Te ha sido útil? Compártela:
+            <a class="btn small" href="https://wa.me/?text=${encodeURIComponent(txt + url)}" target="_blank" rel="noopener">WhatsApp</a>
+            <a class="btn small" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(txt)}&url=${encodeURIComponent(url)}" target="_blank" rel="noopener">X</a>
+            <a class="btn small" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}" target="_blank" rel="noopener">Facebook</a>
+            <button class="btn small" type="button" id="ma-copylink">Copiar enlace</button>
+          </div>
+        </section>`));
+      $("#ma-copylink").onclick = () => navigator.clipboard.writeText(url).then(() => toast("Enlace copiado"), () => toast("No se pudo copiar"));
+    }
+
     const others = APPS.filter(a => a.slug !== current)
       .map(a => `<a href="${root}${a.slug}/">${esc(a.name)}</a>`).join("");
     body.appendChild(el(`
@@ -172,10 +191,33 @@
         <p>Todo se procesa en tu navegador: tus datos no salen de tu dispositivo.
         ${C.donateLink ? ` · <a href="${esc(C.donateLink)}" target="_blank" rel="noopener">Invítame a un café ☕</a>` : ""}
         ${C.contactEmail ? ` · <a href="mailto:${esc(C.contactEmail)}">Contacto</a>` : ""}</p>
-        <p>© ${new Date().getFullYear()} ${esc(C.brand || "")}</p>
+        <p>© ${new Date().getFullYear()} ${esc(C.brand || "")} · <a href="${root}privacidad/">Privacidad y cookies</a> · <a href="${root}aviso-legal/">Aviso legal</a></p>
       </div></footer>`));
 
     renderProButton();
+    setupInstall();
+    analytics();
+  }
+
+  // ---------- app instalable (PWA) ----------
+  let deferredInstall = null;
+  function setupInstall() {
+    const b = $("#ma-install"); if (!b) return;
+    window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; b.classList.add("show"); });
+    b.onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; b.classList.remove("show"); };
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      const root = document.body.dataset.root || "../";
+      navigator.serviceWorker.register(root + "sw.js").catch(() => {});
+    }
+  }
+
+  // ---------- estadísticas sin cookies (GoatCounter, opcional) ----------
+  function analytics() {
+    if (!C.goatcounter || location.hostname === "localhost") return;
+    const s = document.createElement("script");
+    s.async = true; s.src = "https://gc.zgo.at/count.js";
+    s.dataset.goatcounter = `https://${C.goatcounter}.goatcounter.com/count`;
+    document.head.appendChild(s);
   }
 
   // Activación por enlace: ?pro=CODIGO

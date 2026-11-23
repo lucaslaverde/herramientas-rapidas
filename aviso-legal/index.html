@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aviso legal y condiciones de uso</title>
+<meta name="description" content="Aviso legal y condiciones de uso de las herramientas.">
+<meta name="robots" content="noindex,follow">
+<link rel="stylesheet" href="../shared/style.css">
+<style>.legal{max-width:780px}.legal h2{margin-top:28px}</style>
+</head>
+<body>
+<main class="wrap legal">
+  <section class="hero"><h1>Aviso legal y condiciones de uso</h1></section>
+
+  <h2>1. Titular</h2>
+  <p>Este sitio web pertenece a <b class="owner"></b><span class="ownerId"></span>, con residencia en <span class="country"></span>. Contacto: <span class="contact"></span>.</p>
+
+  <h2>2. Uso de las herramientas</h2>
+  <p>Las herramientas se ofrecen gratis «tal cual». Puedes usarlas para fines personales y profesionales. No está permitido usarlas para actividades ilegales ni intentar dañar el servicio.</p>
+
+  <h2>3. Cálculos orientativos</h2>
+  <p>Las calculadoras (sueldo neto, finiquito, aguinaldo, liquidación, impuestos, préstamos, divisas y otras) ofrecen <b>estimaciones orientativas</b> basadas en la normativa general publicada y vigente en la fecha indicada en cada herramienta. No sustituyen el asesoramiento de un profesional (gestor, abogado laboralista o asesor fiscal), y tu caso concreto, tu convenio colectivo o los cambios normativos pueden dar resultados distintos. No nos hacemos responsables de las decisiones tomadas solo a partir de estos cálculos.</p>
+
+  <h2>4. Versión Pro</h2>
+  <p>La versión Pro es un pago único que desbloquea funciones adicionales en este navegador. El código de activación es personal e intransferible. Si tienes cualquier problema con tu compra, escríbenos y lo resolveremos.</p>
+
+  <h2>5. Propiedad intelectual</h2>
+  <p>El diseño y el código de este sitio pertenecen a su titular, salvo las librerías de código abierto que utiliza, sujetas a sus propias licencias: pdf.js (Apache 2.0), pdf-lib (MIT), JSZip (MIT o GPLv3) y qrcode-generator (MIT). Los documentos que creas con las herramientas son tuyos.</p>
+
+  <h2>6. Ley aplicable</h2>
+  <p>Estas condiciones se rigen por la legislación del país del titular.</p>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+  const C = MA.config;
+  document.querySelectorAll(".owner").forEach(e => e.textContent = C.ownerName || C.brand);
+  document.querySelectorAll(".ownerId").forEach(e => e.textContent = C.ownerId ? ` (${C.ownerId})` : "");
+  document.querySelectorAll(".country").forEach(e => e.textContent = C.ownerCountry || "");
+  document.querySelectorAll(".contact").forEach(e => e.innerHTML = C.contactEmail ? `<a href="mailto:${MA.esc(C.contactEmail)}">${MA.esc(C.contactEmail)}</a>` : "pendiente de publicar");
+</script>
+</body>
+</html>

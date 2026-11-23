@@ -8,6 +8,22 @@
 <meta name="description" content="Calcula cuántos días hay entre dos fechas, los días hábiles (sin fines de semana ni festivos) y suma o resta días a una fecha. Con festivos nacionales de España y México.">
 <link rel="stylesheet" href="../shared/style.css">
 <style>.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}</style>
+<!--seo:head-->
+<link rel="canonical" href="https://tu-dominio.com/dias/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Herramientas Rápidas">
+<meta property="og:title" content="Calculadora de días entre fechas y días hábiles">
+<meta property="og:description" content="Calcula cuántos días hay entre dos fechas, los días hábiles (sin fines de semana ni festivos) y suma o resta días a una fecha. Con festivos nacionales de España y México.">
+<meta property="og:url" content="https://tu-dominio.com/dias/">
+<meta property="og:image" content="https://tu-dominio.com/og.png">
+<meta property="og:locale" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Calculadora de días entre fechas y días hábiles","url":"https://tu-dominio.com/dias/","description":"Calcula cuántos días hay entre dos fechas, los días hábiles (sin fines de semana ni festivos) y suma o resta días a una fecha. Con festivos nacionales de España y México.","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","inLanguage":"es","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Cuántos días hábiles tiene un mes?","acceptedAnswer":{"@type":"Answer","text":"Normalmente entre 20 y 23, según los fines de semana y los festivos de ese mes."}},{"@type":"Question","name":"¿Se cuenta el primer día?","acceptedAnswer":{"@type":"Answer","text":"Por defecto contamos los días que pasan entre las dos fechas. Marca «Incluir el último día» si quieres contar las dos fechas."}},{"@type":"Question","name":"¿Qué festivos se tienen en cuenta?","acceptedAnswer":{"@type":"Answer","text":"Los nacionales de España (incluido Viernes Santo) o los oficiales de México. Puedes añadir festivos locales o autonómicos a mano."}}]}</script>
+<!--/seo:head-->
 </head>
 <body data-app="dias">
 <main class="wrap">
@@ -40,6 +56,14 @@
       <div class="card stack" id="out"></div>
     </div>
   </div>
+<!--seo:faq-->
+  <section class="faq no-print" aria-labelledby="faq-t">
+    <h2 id="faq-t">Preguntas frecuentes</h2>
+    <details><summary>¿Cuántos días hábiles tiene un mes?</summary><p>Normalmente entre 20 y 23, según los fines de semana y los festivos de ese mes.</p></details>
+    <details><summary>¿Se cuenta el primer día?</summary><p>Por defecto contamos los días que pasan entre las dos fechas. Marca «Incluir el último día» si quieres contar las dos fechas.</p></details>
+    <details><summary>¿Qué festivos se tienen en cuenta?</summary><p>Los nacionales de España (incluido Viernes Santo) o los oficiales de México. Puedes añadir festivos locales o autonómicos a mano.</p></details>
+  </section>
+<!--/seo:faq-->
 </main>
 <script src="../shared/config.js"></script>
 <script src="../shared/core.js"></script>
