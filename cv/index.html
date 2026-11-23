@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crear currículum gratis online (CV en PDF)</title>
+<meta name="description" content="Haz tu currículum vitae gratis y descárgalo en PDF. Plantillas limpias que pasan los filtros ATS. Sin registro.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .rep{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px}
+  .tpl .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .paper{background:#fff;color:#1c1f2b;box-shadow:var(--shadow);border:1px solid var(--border);border-radius:6px;aspect-ratio:210/297;width:100%;overflow:hidden;position:relative;font-size:12px;line-height:1.45}
+  .paper .in{transform-origin:top left;width:794px;padding:48px 52px}
+  .paper h1{font-size:30px;margin:0;color:#111}
+  .paper h3{font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:20px 0 8px;padding-bottom:4px;border-bottom:1.5px solid var(--cv)}
+  .paper .sub{color:var(--cv);font-weight:700;font-size:15px;margin-top:2px}
+  .paper .contact{color:#555;margin-top:8px}
+  .paper .job{margin-bottom:10px}.paper .job b{color:#111}
+  .paper .job .when{float:right;color:#777}
+  .paper .job p{margin:3px 0 0;white-space:pre-line}
+  .paper .chips span{display:inline-block;background:#f0f1f5;border-radius:4px;padding:2px 7px;margin:0 4px 4px 0}
+  .paper .wm{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#aab;font-size:10px}
+  .paper.modern .in{display:grid;grid-template-columns:230px 1fr;padding:0;min-height:1123px}
+  .paper.modern aside{background:var(--cv);color:#fff;padding:44px 24px}
+  .paper.modern aside h3{border-color:rgba(255,255,255,.5);color:#fff}
+  .paper.modern aside .chips span{background:rgba(255,255,255,.16)}
+  .paper.modern aside .contact{color:#fff}
+  .paper.modern section{padding:44px 36px}
+  @media print{
+    .split{display:block}.editor{display:none!important}
+    .paper{box-shadow:none;border:0;border-radius:0;aspect-ratio:auto;overflow:visible}
+    .paper .in{transform:none!important;width:auto}
+    @page{size:A4;margin:0}
+  }
+</style>
+</head>
+<body data-app="cv">
+<main class="wrap">
+  <section class="hero no-print">
+    <h1>Creador de currículum gratis</h1>
+    <p>Rellena tus datos y descarga un CV limpio en PDF. Formato sencillo que leen bien los reclutadores y los filtros automáticos (ATS).</p>
+  </section>
+  <div class="split">
+    <form class="editor stack" id="f" onsubmit="return false" autocomplete="off">
+      <div class="card stack">
+        <h2>Datos personales</h2>
+        <div class="grid cols-2">
+          <div class="field"><label>Nombre completo</label><input data-k="name"></div>
+          <div class="field"><label>Puesto</label><input data-k="title"></div>
+          <div class="field"><label>Email</label><input data-k="email"></div>
+          <div class="field"><label>Teléfono</label><input data-k="phone"></div>
+          <div class="field"><label>Ciudad</label><input data-k="city"></div>
+          <div class="field"><label>LinkedIn / web</label><input data-k="web"></div>
+        </div>
+        <div><label>Perfil profesional</label><textarea data-k="summary" rows="3"></textarea></div>
+      </div>
+      <div class="card"><h2>Experiencia</h2><div id="exp"></div><button class="btn small" type="button" data-add="exp">+ Añadir experiencia</button></div>
+      <div class="card"><h2>Formación</h2><div id="edu"></div><button class="btn small" type="button" data-add="edu">+ Añadir formación</button></div>
+      <div class="card stack">
+        <div><label>Habilidades (separadas por comas)</label><input data-k="skills"></div>
+        <div><label>Idiomas (separados por comas)</label><input data-k="langs"></div>
+      </div>
+    </form>
+    <div class="stack">
+      <div class="row no-print">
+        <div class="tpl row" id="tpl"><button class="btn small" data-t="classic" aria-pressed="true">Clásica</button><button class="btn small" data-t="modern">Moderna <span class="pro-tag">PRO</span></button></div>
+        <input type="color" id="color" value="#2b4cc8" style="width:56px" aria-label="Color">
+        <span class="grow"></span>
+        <button class="btn primary" id="print">Descargar PDF</button>
+      </div>
+      <div class="paper" id="paper"><div class="in" id="cvin"></div></div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, $$, esc, store, isPro, requirePro } = MA;
+  const def = {
+    name: "Carlos Ruiz Pérez", title: "Desarrollador Frontend", email: "carlos@email.com", phone: "+34 600 000 000", city: "Valencia", web: "linkedin.com/in/carlosruiz",
+    summary: "Desarrollador con 5 años de experiencia creando aplicaciones web rápidas y accesibles. Me encanta convertir problemas complejos en interfaces sencillas.",
+    exp: [{ a: "Desarrollador Frontend", b: "Tech S.L.", c: "2021 – Actualidad", d: "Lideré la migración a React, reduciendo el tiempo de carga un 40 %.\nMentor de 3 desarrolladores junior." },
+          { a: "Desarrollador Web", b: "Agencia Digital", c: "2019 – 2021", d: "Desarrollo de más de 30 webs para clientes de comercio electrónico." }],
+    edu: [{ a: "Grado en Ingeniería Informática", b: "Universitat de València", c: "2015 – 2019", d: "" }],
+    skills: "JavaScript, React, TypeScript, CSS, Accesibilidad, Git", langs: "Español (nativo), Inglés (C1)", tpl: "classic", color: "#2b4cc8"
+  };
+  const s = Object.assign({}, def, store.get("cv", {}));
+
+  function repHTML(list, key) {
+    const L = key === "exp" ? ["Puesto", "Empresa", "Fechas", "Logros y tareas"] : ["Título", "Centro", "Fechas", "Detalles"];
+    return list.map((o, i) => `<div class="rep stack" data-list="${key}" data-i="${i}">
+      <div class="grid cols-2"><div class="field"><label>${L[0]}</label><input data-f="a" value="${esc(o.a)}"></div><div class="field"><label>${L[1]}</label><input data-f="b" value="${esc(o.b)}"></div></div>
+      <div><label>${L[2]}</label><input data-f="c" value="${esc(o.c)}"></div>
+      <div><label>${L[3]}</label><textarea data-f="d" rows="2">${esc(o.d)}</textarea></div>
+      <button class="btn small ghost danger" type="button" data-del>Eliminar</button></div>`).join("");
+  }
+  function renderForm() {
+    $$("[data-k]").forEach(i => i.value = s[i.dataset.k] || "");
+    $("#exp").innerHTML = repHTML(s.exp, "exp");
+    $("#edu").innerHTML = repHTML(s.edu, "edu");
+    $("#color").value = s.color;
+    $$("#tpl .btn").forEach(x => x.setAttribute("aria-pressed", x.dataset.t === s.tpl));
+  }
+
+  const chips = str => (str || "").split(",").map(x => x.trim()).filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("");
+  const items = list => list.filter(o => o.a || o.b).map(o => `<div class="job"><span class="when">${esc(o.c)}</span><b>${esc(o.a)}</b>${o.b ? " · " + esc(o.b) : ""}${o.d ? `<p>${esc(o.d)}</p>` : ""}</div>`).join("");
+  const contact = sep => [s.email, s.phone, s.city, s.web].filter(Boolean).map(esc).join(sep);
+
+  function render() {
+    const modern = s.tpl === "modern" && isPro();
+    const P = $("#paper");
+    P.className = "paper" + (modern ? " modern" : "");
+    P.style.setProperty("--cv", s.color);
+    const main = `${s.summary ? `<h3>Perfil</h3><p style="margin:0">${esc(s.summary)}</p>` : ""}
+      ${items(s.exp) ? `<h3>Experiencia</h3>${items(s.exp)}` : ""}
+      ${items(s.edu) ? `<h3>Formación</h3>${items(s.edu)}` : ""}`;
+    $("#cvin").innerHTML = modern
+      ? `<aside><h1 style="color:#fff">${esc(s.name)}</h1><div class="sub" style="color:#fff;opacity:.85">${esc(s.title)}</div>
+           <h3>Contacto</h3><div class="contact">${contact("<br>")}</div>
+           ${s.skills ? `<h3>Habilidades</h3><div class="chips">${chips(s.skills)}</div>` : ""}
+           ${s.langs ? `<h3>Idiomas</h3><div class="chips">${chips(s.langs)}</div>` : ""}</aside><section>${main}</section>`
+      : `<h1>${esc(s.name)}</h1><div class="sub">${esc(s.title)}</div><div class="contact">${contact(" · ")}</div>${main}
+         ${s.skills ? `<h3>Habilidades</h3><div class="chips">${chips(s.skills)}</div>` : ""}
+         ${s.langs ? `<h3>Idiomas</h3><div class="chips">${chips(s.langs)}</div>` : ""}`;
+    if (!isPro()) $("#cvin").insertAdjacentHTML("beforeend", `<div class="wm">CV creado gratis con ${esc(MA.config.brand)}</div>`);
+    fit();
+    store.set("cv", s);
+  }
+  function fit() { const w = $("#paper").clientWidth; $("#cvin").style.transform = `scale(${w / 794})`; }
+
+  $("#f").addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.k) s[t.dataset.k] = t.value;
+    else if (t.dataset.f) { const r = t.closest("[data-list]"); s[r.dataset.list][+r.dataset.i][t.dataset.f] = t.value; }
+    render();
+  });
+  $("#f").addEventListener("click", e => {
+    const add = e.target.closest("[data-add]");
+    if (add) { s[add.dataset.add].push({ a: "", b: "", c: "", d: "" }); renderForm(); render(); return; }
+    if (e.target.closest("[data-del]")) { const r = e.target.closest("[data-list]"); s[r.dataset.list].splice(+r.dataset.i, 1); renderForm(); render(); }
+  });
+  $("#tpl").onclick = e => {
+    const b = e.target.closest("[data-t]"); if (!b) return;
+    if (b.dataset.t === "modern" && !requirePro("Plantilla Moderna")) return;
+    s.tpl = b.dataset.t; renderForm(); render();
+  };
+  $("#color").oninput = e => { s.color = e.target.value; render(); };
+  $("#print").onclick = () => window.print();
+  window.addEventListener("resize", fit);
+  window.addEventListener("beforeprint", () => $("#cvin").style.transform = "none");
+  window.addEventListener("afterprint", fit);
+  document.addEventListener("ma:pro", render);
+  renderForm(); render();
+})();
+</script>
+</body>
+</html>

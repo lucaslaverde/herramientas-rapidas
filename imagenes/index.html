@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comprimir imágenes online gratis</title>
+<meta name="description" content="Comprime, redimensiona y convierte imágenes a WebP, JPG o PNG gratis. Sin subir tus fotos a ningún servidor: todo ocurre en tu navegador.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .items{display:grid;gap:10px}
+  .item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center}
+  .item img{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--surface-2)}
+  .item .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .saving{font-weight:700}
+</style>
+</head>
+<body data-app="imagenes">
+<main class="wrap">
+  <section class="hero">
+    <h1>Compresor de imágenes</h1>
+    <p>Reduce el peso de tus fotos hasta un 80 % para tu web, tienda online o email. <strong>Privado:</strong> las imágenes no salen de tu dispositivo.</p>
+  </section>
+  <div class="split">
+    <div class="card stack">
+      <h2>Ajustes</h2>
+      <div><label for="fmt">Formato de salida</label>
+        <select id="fmt"><option value="image/webp">WebP (más ligero)</option><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></div>
+      <div><label for="q">Calidad: <span id="qv">75</span>%</label><input type="range" id="q" min="30" max="100" value="75"></div>
+      <div class="grid cols-2">
+        <div class="field"><label for="mw">Ancho máx. (px)</label><input id="mw" inputmode="numeric" placeholder="Sin límite" value="1920"></div>
+        <div class="field"><label for="mh">Alto máx. (px)</label><input id="mh" inputmode="numeric" placeholder="Sin límite"></div>
+      </div>
+      <p class="muted small">Gratis: hasta 5 imágenes cada vez. Con Pro, sin límite y descarga en ZIP.</p>
+      <button class="btn" id="redo" type="button">Volver a aplicar ajustes</button>
+    </div>
+    <div class="stack">
+      <label class="dropzone" id="drop">
+        <input type="file" id="file" accept="image/*" multiple hidden>
+        <div class="big">Suelta tus imágenes aquí</div>
+        <div class="muted">o haz clic para elegirlas · JPG, PNG, WebP</div>
+      </label>
+      <div class="card stack" id="results" hidden>
+        <div class="row"><h2 class="grow" style="margin:0">Resultado</h2><span id="total" class="muted"></span></div>
+        <div class="items" id="items"></div>
+        <div class="row">
+          <button class="btn primary" id="zip" type="button">Descargar todo (ZIP) <span class="pro-tag">PRO</span></button>
+          <button class="btn ghost" id="clear" type="button">Vaciar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script src="../shared/vendor/jszip.min.js"></script>
+<script>
+(() => {
+  const { $, esc, download, requirePro, isPro, toast } = MA;
+  const FREE_LIMIT = 5;
+  let files = [], outs = [];
+
+  const kb = b => b > 1048576 ? (b / 1048576).toFixed(2) + " MB" : Math.round(b / 1024) + " KB";
+  const ext = t => ({ "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png" }[t]);
+
+  $("#q").oninput = () => $("#qv").textContent = $("#q").value;
+
+  async function compress(file) {
+    const bmp = await createImageBitmap(file);
+    const mw = +$("#mw").value || Infinity, mh = +$("#mh").value || Infinity;
+    const r = Math.min(1, mw / bmp.width, mh / bmp.height);
+    const w = Math.round(bmp.width * r), h = Math.round(bmp.height * r);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    const type = $("#fmt").value;
+    if (type === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); }
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close && bmp.close();
+    const blob = await new Promise(res => c.toBlob(res, type, +$("#q").value / 100));
+    const base = file.name.replace(/\.[^.]+$/, "");
+    return { name: `${base}.${ext(blob.type) || ext(type)}`, blob, before: file.size, w, h };
+  }
+
+  async function processAll() {
+    if (!files.length) return;
+    $("#results").hidden = false;
+    $("#items").innerHTML = `<p class="muted">Procesando ${files.length} imagen(es)…</p>`;
+    outs = [];
+    for (const f of files) { try { outs.push(await compress(f)); } catch (e) { outs.push({ name: f.name, error: true, before: f.size }); } }
+    render();
+  }
+
+  function render() {
+    let b = 0, a = 0;
+    $("#items").innerHTML = outs.map((o, i) => {
+      if (o.error) return `<div class="item"><span></span><div><div class="name">${esc(o.name)}</div><div class="danger-t small">No se pudo leer esta imagen</div></div><span></span></div>`;
+      b += o.before; a += o.blob.size;
+      const pct = Math.round((1 - o.blob.size / o.before) * 100);
+      o.url = o.url || URL.createObjectURL(o.blob);
+      return `<div class="item">
+        <img src="${o.url}" alt="">
+        <div style="min-width:0"><div class="name">${esc(o.name)}</div>
+          <div class="small muted">${o.w}×${o.h} · ${kb(o.before)} → ${kb(o.blob.size)} <span class="saving ${pct > 0 ? "ok" : "danger-t"}">${pct > 0 ? "−" + pct : "+" + (-pct)}%</span></div></div>
+        <button class="btn small" data-i="${i}">Descargar</button>
+      </div>`;
+    }).join("");
+    $("#total").textContent = a ? `Ahorro total: ${kb(b - a)} (${Math.round((1 - a / b) * 100)}%)` : "";
+  }
+
+  function add(list) {
+    let imgs = [...list].filter(f => f.type.startsWith("image/"));
+    if (!imgs.length) return toast("Elige archivos de imagen");
+    if (!isPro() && imgs.length > FREE_LIMIT) {
+      imgs = imgs.slice(0, FREE_LIMIT);
+      toast(`Versión gratis: se procesan ${FREE_LIMIT} imágenes`);
+      setTimeout(() => MA.openPro("Procesar más de 5 imágenes a la vez"), 600);
+    }
+    files = imgs; processAll();
+  }
+
+  const drop = $("#drop");
+  $("#file").onchange = e => { add(e.target.files); e.target.value = ""; };
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => add(e.dataTransfer.files));
+  document.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) add(f); });
+
+  $("#items").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { const o = outs[+b.dataset.i]; download(o.name, o.blob); } };
+  $("#redo").onclick = processAll;
+  $("#clear").onclick = () => { outs.forEach(o => o.url && URL.revokeObjectURL(o.url)); files = []; outs = []; $("#results").hidden = true; };
+  $("#zip").onclick = async () => {
+    if (!requirePro("Descargar todas las imágenes en ZIP")) return;
+    const zip = new JSZip(), used = {};
+    outs.filter(o => !o.error).forEach(o => { let n = o.name; if (used[n]) n = n.replace(/(\.\w+)$/, `-${++used[o.name]}$1`); else used[n] = 1; zip.file(n, o.blob); });
+    download("imagenes-comprimidas.zip", await zip.generateAsync({ type: "blob" }));
+  };
+})();
+</script>
+</body>
+</html>

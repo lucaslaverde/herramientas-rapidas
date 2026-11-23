@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dividir gastos entre amigos</title>
+<meta name="description" content="Reparte los gastos de un viaje, una cena o un piso compartido. Calcula quién debe a quién con el mínimo de pagos y compártelo por WhatsApp. Gratis y sin registro.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border-radius:999px;padding:4px 6px 4px 12px;margin:0 6px 6px 0}
+  .chip button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px}
+  .who{display:flex;flex-wrap:wrap;gap:4px 14px}
+  .transfer{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface-2);border-radius:10px;margin-bottom:8px}
+  .transfer b{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body data-app="gastos">
+<main class="wrap">
+  <section class="hero">
+    <h1>Dividir gastos entre amigos</h1>
+    <p>Apunta quién ha pagado qué y te decimos quién paga a quién con el <strong>mínimo de transferencias</strong>. Comparte el resultado con un enlace.</p>
+  </section>
+  <div class="split">
+    <div class="stack">
+      <div class="card stack">
+        <div><label for="gname">Nombre del grupo</label><input id="gname" placeholder="Viaje a Lisboa"></div>
+        <div><label for="pn">Personas</label>
+          <form class="row" id="pf"><input id="pn" class="grow" placeholder="Nombre"><button class="btn">Añadir</button></form></div>
+        <div id="people"></div>
+      </div>
+      <form class="card stack" id="ef">
+        <h2>Nuevo gasto</h2>
+        <div class="grid cols-2">
+          <div class="field"><label>Concepto</label><input name="d" placeholder="Cena" required></div>
+          <div class="field"><label>Importe</label><input name="a" inputmode="decimal" placeholder="60" required></div>
+        </div>
+        <div><label>Pagado por</label><select name="by" id="by"></select></div>
+        <div><label>A repartir entre</label><div class="who" id="among"></div></div>
+        <button class="btn primary">Añadir gasto</button>
+      </form>
+    </div>
+    <div class="stack">
+      <div class="card stack">
+        <div class="row"><h2 class="grow" style="margin:0">¿Quién paga a quién?</h2><span class="muted" id="total"></span></div>
+        <div id="transfers"></div>
+        <div class="row">
+          <button class="btn primary" id="share">Compartir enlace</button>
+          <button class="btn" id="wa">Enviar por WhatsApp</button>
+          <button class="btn" id="csv">CSV <span class="pro-tag">PRO</span></button>
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Saldos</h2>
+        <table><tbody id="bal"></tbody></table>
+      </div>
+      <div class="card stack">
+        <div class="row"><h2 class="grow" style="margin:0">Gastos</h2><button class="btn small ghost danger" id="reset">Empezar de cero</button></div>
+        <table><thead><tr><th>Concepto</th><th>Pagó</th><th class="num">Importe</th><th></th></tr></thead><tbody id="list"></tbody></table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, $$, esc, money, num, store, toast, download, toCSV, requirePro } = MA;
+  const enc = o => { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ""; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  const dec = s => { const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/")); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))); };
+
+  let S = { name: "", people: [], exp: [] };
+  try { if (location.hash.length > 1) S = dec(location.hash.slice(1)); else S = store.get("gastos", S); } catch (e) {}
+
+  function balances() {
+    const b = Object.fromEntries(S.people.map(p => [p, 0]));
+    S.exp.forEach(e => {
+      const among = e.among.filter(p => p in b); if (!among.length || !(e.by in b)) return;
+      b[e.by] += e.a;
+      among.forEach(p => b[p] -= e.a / among.length);
+    });
+    return b;
+  }
+  function settle(b) {
+    const cred = [], debt = [];
+    for (const [p, v] of Object.entries(b)) { const c = Math.round(v * 100); if (c > 0) cred.push([p, c]); else if (c < 0) debt.push([p, -c]); }
+    cred.sort((x, y) => y[1] - x[1]); debt.sort((x, y) => y[1] - x[1]);
+    const out = []; let i = 0, j = 0;
+    while (i < debt.length && j < cred.length) {
+      const m = Math.min(debt[i][1], cred[j][1]);
+      if (m > 0) out.push({ from: debt[i][0], to: cred[j][0], a: m / 100 });
+      debt[i][1] -= m; cred[j][1] -= m;
+      if (!debt[i][1]) i++; if (!cred[j][1]) j++;
+    }
+    return out;
+  }
+
+  function render() {
+    $("#gname").value = S.name || "";
+    $("#people").innerHTML = S.people.map((p, i) => `<span class="chip">${esc(p)}<button data-rm="${i}" aria-label="Quitar ${esc(p)}">✕</button></span>`).join("") || `<p class="muted small">Añade al menos 2 personas.</p>`;
+    $("#by").innerHTML = S.people.map(p => `<option>${esc(p)}</option>`).join("");
+    $("#among").innerHTML = S.people.map(p => `<label class="check"><input type="checkbox" value="${esc(p)}" checked> ${esc(p)}</label>`).join("");
+    $("#list").innerHTML = S.exp.map((e, i) => `<tr><td>${esc(e.d)}<div class="small muted">${e.among.length === S.people.length ? "Todos" : e.among.map(esc).join(", ")}</div></td><td>${esc(e.by)}</td><td class="num">${money(e.a)}</td><td class="num"><button class="btn small ghost danger" data-del="${i}" aria-label="Borrar">✕</button></td></tr>`).join("") || `<tr><td colspan="4" class="muted">Aún no hay gastos</td></tr>`;
+    const b = balances();
+    $("#bal").innerHTML = Object.entries(b).map(([p, v]) => `<tr><td>${esc(p)}</td><td class="num ${v > 0.005 ? "ok" : v < -0.005 ? "danger-t" : ""}">${v > 0.005 ? "+" : ""}${money(v)}</td></tr>`).join("");
+    const tr = settle(b);
+    $("#transfers").innerHTML = tr.length ? tr.map(t => `<div class="transfer"><span>${esc(t.from)}</span><span class="muted">→</span><span class="grow">${esc(t.to)}</span><b>${money(t.a)}</b></div>`).join("") : `<p class="muted">${S.exp.length ? "¡Todo cuadrado! Nadie debe nada 🎉" : "Añade gastos para ver el reparto."}</p>`;
+    $("#total").textContent = S.exp.length ? "Total: " + money(S.exp.reduce((s, e) => s + e.a, 0)) : "";
+    store.set("gastos", S);
+  }
+
+  $("#gname").oninput = e => { S.name = e.target.value; store.set("gastos", S); };
+  $("#pf").onsubmit = e => {
+    e.preventDefault(); const n = $("#pn").value.trim();
+    if (!n) return; if (S.people.includes(n)) return toast("Ya está en el grupo");
+    S.people.push(n); $("#pn").value = ""; render(); $("#pn").focus();
+  };
+  $("#people").onclick = e => {
+    const b = e.target.closest("[data-rm]"); if (!b) return;
+    const p = S.people[+b.dataset.rm];
+    if (S.exp.some(x => x.by === p || x.among.includes(p)) && !confirm(`${p} tiene gastos. ¿Quitarlo igualmente? Sus gastos se borrarán.`)) return;
+    S.exp = S.exp.filter(x => x.by !== p).map(x => ({ ...x, among: x.among.filter(y => y !== p) })).filter(x => x.among.length);
+    S.people.splice(+b.dataset.rm, 1); render();
+  };
+  $("#ef").onsubmit = e => {
+    e.preventDefault(); const f = e.target;
+    const among = $$("#among input:checked").map(i => i.value), a = num(f.a.value);
+    if (S.people.length < 2) return toast("Añade al menos 2 personas");
+    if (a <= 0) return toast("Pon un importe válido");
+    if (!among.length) return toast("Elige entre quién se reparte");
+    S.exp.push({ d: f.d.value.trim(), a, by: f.by.value, among });
+    f.d.value = ""; f.a.value = ""; render(); f.d.focus();
+  };
+  $("#list").onclick = e => { const b = e.target.closest("[data-del]"); if (b) { S.exp.splice(+b.dataset.del, 1); render(); } };
+  $("#reset").onclick = () => { if (confirm("¿Borrar todo el grupo?")) { S = { name: "", people: [], exp: [] }; history.replaceState(null, "", location.pathname); render(); } };
+
+  const link = () => location.origin + location.pathname + "#" + enc(S);
+  function summary() {
+    const tr = settle(balances());
+    return `${S.name || "Gastos del grupo"}\n` + (tr.length ? tr.map(t => `• ${t.from} → ${t.to}: ${money(t.a)}`).join("\n") : "Todo cuadrado") + `\n\nDetalle: ${link()}`;
+  }
+  $("#share").onclick = async () => {
+    const url = link(); history.replaceState(null, "", "#" + enc(S));
+    if (navigator.share) { try { await navigator.share({ title: S.name || "Gastos", text: summary(), url }); return; } catch (e) { } }
+    navigator.clipboard.writeText(url).then(() => toast("Enlace copiado"));
+  };
+  $("#wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(summary()), "_blank");
+  $("#csv").onclick = () => {
+    if (!requirePro("Exportar los gastos a CSV")) return;
+    download("gastos.csv", toCSV([["Concepto", "Pagó", "Importe", "Entre"], ...S.exp.map(e => [e.d, e.by, e.a.toFixed(2).replace(".", ","), e.among.join(", ")])]), "text/csv");
+  };
+  render();
+})();
+</script>
+</body>
+</html>

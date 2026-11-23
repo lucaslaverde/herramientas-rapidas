@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herramientas online gratis</title>
+<meta name="description" content="10 herramientas online gratis para autónomos, tiendas y el día a día: facturas, códigos QR, compresor de imágenes, CV, firmas de email, préstamos y más. Sin registro.">
+<link rel="stylesheet" href="shared/style.css">
+</head>
+<body data-root="./">
+<main class="wrap">
+  <section class="hero">
+    <h1>Herramientas rápidas, gratis y privadas</h1>
+    <p>10 utilidades para autónomos, tiendas online y el día a día. Sin registro y sin subir tus datos: todo funciona dentro de tu navegador.</p>
+  </section>
+  <div class="apps" id="apps"></div>
+  <section class="card stack" style="margin-top:28px">
+    <h2>Versión Pro: un pago para las 10 herramientas <span class="pro-tag">PRO</span></h2>
+    <p class="muted" style="margin:0">Sin marcas de agua, con exportación a CSV, SVG y ZIP, logos en facturas y QR, y procesado de imágenes sin límite. Un solo pago, para siempre.</p>
+    <div class="row"><button class="btn primary" onclick="MA.openPro()">Ver la versión Pro</button></div>
+  </section>
+</main>
+<script src="shared/config.js"></script>
+<script src="shared/core.js"></script>
+<script>
+  document.getElementById("apps").innerHTML = MA.APPS.map(a => `
+    <a class="card app-card" href="${a.slug}/">
+      <div class="ico" aria-hidden="true">${a.ico}</div>
+      <h2>${MA.esc(a.name)}</h2><p>${MA.esc(a.desc)}</p>
+    </a>`).join("");
+</script>
+</body>
+</html>

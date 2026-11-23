@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generador de firmas de email gratis</title>
+<meta name="description" content="Crea una firma de email profesional gratis para Gmail, Outlook y Apple Mail. Con foto, redes sociales y tus colores. Copia y pega.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .sigbox{background:#fff;border-radius:12px;padding:24px;border:1px solid var(--border);overflow:auto}
+  .tpl{display:flex;gap:6px;flex-wrap:wrap}
+  .tpl .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+</style>
+</head>
+<body data-app="firma-email">
+<main class="wrap">
+  <section class="hero">
+    <h1>Generador de firmas de email</h1>
+    <p>Una firma profesional en 2 minutos. Funciona en Gmail, Outlook y Apple Mail: rellena, pulsa «Copiar firma» y pégala en los ajustes de tu correo.</p>
+  </section>
+  <div class="split">
+    <form class="card stack" id="f" onsubmit="return false" autocomplete="off">
+      <div class="grid cols-2">
+        <div class="field"><label>Nombre</label><input name="name" value="Laura Martín"></div>
+        <div class="field"><label>Cargo</label><input name="role" value="Directora comercial"></div>
+        <div class="field"><label>Empresa</label><input name="company" value="Acme Studio"></div>
+        <div class="field"><label>Teléfono</label><input name="phone" value="+34 600 111 222"></div>
+        <div class="field"><label>Email</label><input name="email" value="laura@acme.com"></div>
+        <div class="field"><label>Web</label><input name="web" value="acme.com"></div>
+      </div>
+      <div><label>URL de tu foto o logo (opcional)</label><input name="photo" placeholder="https://…/foto.jpg"><p class="muted small" style="margin:4px 0 0">Debe ser una imagen pública en internet (por ejemplo, tu foto de LinkedIn o la de tu web).</p></div>
+      <div class="grid cols-2">
+        <div class="field"><label>LinkedIn</label><input name="li" placeholder="https://linkedin.com/in/…"></div>
+        <div class="field"><label>Instagram</label><input name="ig" placeholder="https://instagram.com/…"></div>
+        <div class="field"><label>X / Twitter</label><input name="x" placeholder="https://x.com/…"></div>
+        <div class="field"><label>Color principal</label><input type="color" name="color" value="#4f46e5"></div>
+      </div>
+      <div><label>Frase o aviso (opcional)</label><input name="tag" placeholder="Reserva una llamada conmigo →"></div>
+    </form>
+    <div class="stack">
+      <div class="card stack">
+        <div class="row"><h2 class="grow" style="margin:0">Vista previa</h2>
+          <div class="tpl" id="tpl"><button class="btn small" data-t="a" aria-pressed="true">Clásica</button><button class="btn small" data-t="b">Con barra</button><button class="btn small" data-t="c">Compacta</button></div></div>
+        <div class="sigbox" id="sig"></div>
+        <div class="row">
+          <button class="btn primary" id="copy">Copiar firma</button>
+          <button class="btn" id="copyHtml">Copiar HTML</button>
+          <button class="btn pro" id="nobrand">Quitar «creada con» <span class="pro-tag">PRO</span></button>
+        </div>
+      </div>
+      <div class="card small muted stack">
+        <strong style="color:var(--text)">Cómo instalarla</strong>
+        <div><b>Gmail:</b> Configuración → Ver todos los ajustes → General → Firma → Crear nueva → pega (Ctrl+V).</div>
+        <div><b>Outlook:</b> Configuración → Correo → Redactar y responder → Firma de correo → pega.</div>
+        <div><b>Apple Mail:</b> Ajustes → Firmas → + → desmarca «Usar siempre mi fuente predeterminada» → pega.</div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, $$, esc, toast, isPro, requirePro, store } = MA;
+  const f = $("#f");
+  let tpl = "a";
+  const saved = store.get("sig", null);
+  if (saved) { for (const k in saved) if (f[k]) f[k].value = saved[k]; tpl = saved._tpl || "a"; }
+
+  const url = u => !u ? "" : /^https?:\/\//i.test(u) ? u : "https://" + u;
+  const F = "font-family:Arial,Helvetica,sans-serif;";
+
+  function socials(v, color) {
+    const s = [["li", "LinkedIn"], ["ig", "Instagram"], ["x", "X"]].filter(([k]) => v[k]);
+    if (!s.length) return "";
+    return s.map(([k, n]) => `<a href="${esc(url(v[k]))}" style="${F}color:${color};text-decoration:none;font-size:12px;font-weight:bold">${n}</a>`).join(`<span style="color:#c0c4d0">&nbsp;·&nbsp;</span>`);
+  }
+
+  function html() {
+    const v = Object.fromEntries(new FormData(f)); const c = v.color || "#4f46e5";
+    const contact = [
+      v.phone && `<a href="tel:${esc(v.phone.replace(/\s/g, ""))}" style="color:#555;text-decoration:none">${esc(v.phone)}</a>`,
+      v.email && `<a href="mailto:${esc(v.email)}" style="color:#555;text-decoration:none">${esc(v.email)}</a>`,
+      v.web && `<a href="${esc(url(v.web))}" style="color:#555;text-decoration:none">${esc(v.web.replace(/^https?:\/\//, ""))}</a>`
+    ].filter(Boolean);
+    const photo = v.photo ? `<img src="${esc(url(v.photo))}" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border-radius:${tpl === "b" ? "8px" : "50%"};object-fit:cover">` : "";
+    const soc = socials(v, c);
+    const tag = v.tag ? `<tr><td colspan="2" style="${F}padding-top:10px;font-size:12px;color:${c};font-weight:bold">${esc(v.tag)}</td></tr>` : "";
+    const credit = isPro() ? "" : `<tr><td colspan="2" style="${F}padding-top:10px;font-size:10px;color:#aaa">Firma creada con <a href="${esc(MA.config.siteUrl)}/firma-email/" style="color:#aaa">${esc(MA.config.brand)}</a></td></tr>`;
+    const nameBlock = `<div style="${F}font-size:16px;font-weight:bold;color:#111">${esc(v.name)}</div>
+      <div style="${F}font-size:13px;color:${c};font-weight:bold;margin-top:2px">${esc([v.role, v.company].filter(Boolean).join(" · "))}</div>`;
+
+    if (tpl === "c") {
+      return `<table cellpadding="0" cellspacing="0" border="0" style="${F}font-size:12px;color:#555;line-height:1.5"><tr><td>
+        <span style="font-weight:bold;color:#111;font-size:14px">${esc(v.name)}</span> <span style="color:${c}">| ${esc([v.role, v.company].filter(Boolean).join(", "))}</span><br>
+        ${contact.join(" &nbsp;|&nbsp; ")}${soc ? "<br>" + soc : ""}
+      </td></tr>${tag}${credit}</table>`;
+    }
+    const left = photo ? `<td valign="top" style="padding-right:16px${tpl === "b" ? ";border-right:3px solid " + c : ""}">${photo}</td>` : (tpl === "b" ? `<td style="border-left:3px solid ${c};padding-right:12px"></td>` : "");
+    return `<table cellpadding="0" cellspacing="0" border="0" style="${F}color:#555;line-height:1.5"><tr>${left}
+      <td valign="top" style="${tpl === "b" && photo ? "padding-left:16px" : ""}">
+        ${nameBlock}
+        <div style="${F}font-size:12px;margin-top:6px">${contact.join("<br>")}</div>
+        ${soc ? `<div style="margin-top:6px">${soc}</div>` : ""}
+      </td></tr>${tag}${credit}</table>`;
+  }
+
+  function render() {
+    $("#sig").innerHTML = html();
+    $("#nobrand").hidden = isPro();
+    store.set("sig", { ...Object.fromEntries(new FormData(f)), _tpl: tpl });
+  }
+
+  f.addEventListener("input", render);
+  $("#tpl").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; tpl = b.dataset.t; $$("#tpl .btn").forEach(x => x.setAttribute("aria-pressed", x === b)); render(); };
+  $$("#tpl .btn").forEach(x => x.setAttribute("aria-pressed", x.dataset.t === tpl));
+
+  $("#copy").onclick = async () => {
+    const h = html();
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([h], { type: "text/html" }), "text/plain": new Blob([$("#sig").innerText], { type: "text/plain" }) })]);
+      toast("Firma copiada. Pégala en tu correo");
+    } catch (e) {
+      const r = document.createRange(); r.selectNodeContents($("#sig"));
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      document.execCommand("copy"); s.removeAllRanges(); toast("Firma copiada");
+    }
+  };
+  $("#copyHtml").onclick = () => navigator.clipboard.writeText(html()).then(() => toast("HTML copiado"), () => toast("No se pudo copiar"));
+  $("#nobrand").onclick = () => requirePro("Firma sin «creada con»");
+  document.addEventListener("ma:pro", render);
+  render();
+})();
+</script>
+</body>
+</html>

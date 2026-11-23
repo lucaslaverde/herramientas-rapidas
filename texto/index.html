@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contador de palabras y caracteres online</title>
+<meta name="description" content="Cuenta palabras, caracteres y frases. Calcula el tiempo de lectura, la densidad de palabras clave y previsualiza tu título y meta descripción en Google.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  #txt{min-height:300px;font-size:1rem}
+  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+  .serp{font-family:Arial,sans-serif;background:#fff;border-radius:10px;padding:16px;border:1px solid var(--border)}
+  .serp .u{color:#202124;font-size:14px}.serp .t{color:#1a0dab;font-size:20px;margin:4px 0;line-height:1.3}.serp .d{color:#4d5156;font-size:14px;line-height:1.58}
+  .meter{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-top:4px}.meter i{display:block;height:100%}
+  .kw td:first-child{font-weight:600}
+</style>
+</head>
+<body data-app="texto">
+<main class="wrap">
+  <section class="hero">
+    <h1>Contador de palabras y herramientas SEO</h1>
+    <p>Pega tu texto para contar palabras y caracteres al instante. Perfecto para redacciones, posts, anuncios y SEO.</p>
+  </section>
+  <div class="stack">
+    <div class="card stack">
+      <textarea id="txt" placeholder="Escribe o pega tu texto aquí…"></textarea>
+      <div class="row">
+        <button class="btn small" data-op="upper">MAYÚSCULAS</button>
+        <button class="btn small" data-op="lower">minúsculas</button>
+        <button class="btn small" data-op="title">Tipo Título</button>
+        <button class="btn small" data-op="sentence">Tipo oración</button>
+        <button class="btn small" data-op="spaces">Quitar espacios dobles</button>
+        <button class="btn small" data-op="lines">Quitar saltos de línea</button>
+        <button class="btn small" data-op="slug">Convertir en URL (slug)</button>
+        <span class="grow"></span>
+        <button class="btn small" id="copy">Copiar</button>
+        <button class="btn small ghost danger" id="clr">Borrar</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="grid cols-2">
+      <div class="card stack">
+        <h2>Palabras más repetidas</h2>
+        <table class="kw"><thead><tr><th>Palabra</th><th class="num">Veces</th><th class="num">Densidad</th></tr></thead><tbody id="kw"></tbody></table>
+      </div>
+      <div class="card stack">
+        <h2>Vista previa en Google</h2>
+        <div><label for="st">Título SEO <span id="stc" class="muted"></span></label><input id="st" placeholder="Título de tu página"><div class="meter"><i id="stm"></i></div></div>
+        <div><label for="sd">Meta descripción <span id="sdc" class="muted"></span></label><textarea id="sd" rows="3" placeholder="Resumen que aparece en Google"></textarea><div class="meter"><i id="sdm"></i></div></div>
+        <div><label for="su">URL</label><input id="su" value="https://tuweb.com/articulo"></div>
+        <div class="serp"><div class="u" id="pu"></div><div class="t" id="pt"></div><div class="d" id="pd"></div></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, esc, store, toast } = MA;
+  const STOP = new Set("a al algo algunas algunos ante antes como con contra cual cuando de del desde donde durante e el ella ellas ellos en entre era es esa esas ese eso esos esta estas este esto estos fue ha han hasta hay la las le les lo los mas más me mi mis mucho muy ni no nos o os otra otro para pero poco por porque que qué se sea ser si sí sin sino sobre son su sus también tan te tiene tu tus un una uno unos unas y ya yo the and of to in is it for on that with as are this be".split(" "));
+  const t = $("#txt");
+  t.value = store.get("txt", "");
+
+  const words = s => s.match(/[\p{L}\p{N}'’-]+/gu) || [];
+  const fmtMin = m => m < 1 ? Math.max(1, Math.round(m * 60)) + " s" : Math.round(m) + " min";
+
+  function stats() {
+    const s = t.value, w = words(s);
+    const sentences = (s.match(/[^.!?…]+[.!?…]+/g) || []).length || (s.trim() ? 1 : 0);
+    const paras = s.split(/\n\s*\n/).filter(p => p.trim()).length;
+    const data = [
+      ["Palabras", w.length], ["Caracteres", [...s].length], ["Sin espacios", [...s.replace(/\s/g, "")].length],
+      ["Frases", sentences], ["Párrafos", paras], ["Lectura", fmtMin(w.length / 230)], ["Hablado", fmtMin(w.length / 140)],
+      ["Palabras/frase", sentences ? (w.length / sentences).toFixed(1) : 0]
+    ];
+    $("#stats").innerHTML = data.map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("");
+
+    const freq = {};
+    w.forEach(x => { const k = x.toLowerCase(); if (k.length > 2 && !STOP.has(k)) freq[k] = (freq[k] || 0) + 1; });
+    const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    $("#kw").innerHTML = top.length ? top.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td><td class="num">${(n / w.length * 100).toFixed(1)}%</td></tr>`).join("") : `<tr><td colspan="3" class="muted">Escribe algo para ver las palabras clave</td></tr>`;
+    store.set("txt", s);
+  }
+
+  function meter(len, min, max, bar, lab) {
+    const color = len === 0 ? "var(--border)" : len < min ? "var(--warn)" : len <= max ? "var(--ok)" : "var(--danger)";
+    $(bar).style.width = Math.min(100, len / max * 100) + "%"; $(bar).style.background = color;
+    $(lab).textContent = `${len}/${max}` + (len > max ? " · demasiado largo" : len && len < min ? " · algo corto" : "");
+  }
+  function serp() {
+    const T = $("#st").value, D = $("#sd").value, U = $("#su").value;
+    meter(T.length, 30, 60, "#stm", "#stc"); meter(D.length, 70, 160, "#sdm", "#sdc");
+    $("#pu").textContent = U.replace(/^https?:\/\//, "").replace(/\//g, " › ");
+    $("#pt").textContent = (T || "Título de tu página").slice(0, 60) + (T.length > 60 ? "…" : "");
+    $("#pd").textContent = (D || "Así se verá la descripción de tu página en los resultados de búsqueda.").slice(0, 160) + (D.length > 160 ? "…" : "");
+  }
+
+  const ops = {
+    upper: s => s.toUpperCase(), lower: s => s.toLowerCase(),
+    title: s => s.toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()),
+    sentence: s => s.toLowerCase().replace(/(^\s*|[.!?…]\s+)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()),
+    spaces: s => s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n"),
+    lines: s => s.replace(/\s*\n+\s*/g, " "),
+    slug: s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+  };
+  document.querySelector("main").addEventListener("click", e => {
+    const b = e.target.closest("[data-op]"); if (!b) return;
+    t.value = ops[b.dataset.op](t.value); stats();
+  });
+  $("#copy").onclick = () => navigator.clipboard.writeText(t.value).then(() => toast("Texto copiado"));
+  $("#clr").onclick = () => { t.value = ""; stats(); t.focus(); };
+  t.addEventListener("input", stats);
+  ["st", "sd", "su"].forEach(id => $("#" + id).addEventListener("input", serp));
+  stats(); serp();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+# Micro Apps — 10 herramientas online que generan ingresos
+
+Sitio estático (HTML + JS, sin servidor ni base de datos). Alojarlo es **gratis** (Vercel, Netlify o Cloudflare Pages)
+y todo se procesa en el navegador del usuario, así que no hay costes por usuario.
+
+| # | App | Carpeta | Qué busca la gente en Google | Qué es Pro |
+|---|-----|---------|------------------------------|------------|
+| 1 | Generador de facturas | `facturas/` | "generador de facturas gratis", "factura autónomo pdf" | Sin marca de agua, logo |
+| 2 | Generador de QR | `qr/` | "generar código qr", "qr wifi", "qr whatsapp" | Logo, SVG |
+| 3 | Compresor de imágenes | `imagenes/` | "comprimir imagen", "convertir a webp" | Sin límite, ZIP |
+| 4 | Firma de email | `firma-email/` | "firma gmail", "firma outlook profesional" | Sin "creada con" |
+| 5 | Préstamos / hipotecas | `prestamos/` | "calculadora hipoteca", "cuota préstamo" | CSV |
+| 6 | Creador de CV | `cv/` | "hacer curriculum gratis", "cv pdf" | Plantilla moderna, sin marca |
+| 7 | Contador de palabras + SEO | `texto/` | "contador de palabras", "contar caracteres" | (gratis, vive de anuncios) |
+| 8 | Dividir gastos | `gastos/` | "dividir gastos viaje", "quién debe a quién" | CSV |
+| 9 | Calculadora de margen | `margenes/` | "calcular precio de venta", "margen de beneficio" | CSV |
+| 10 | Registro de horas | `horas/` | "control de horas freelance", "time tracker" | CSV |
+
+## Cómo gana dinero
+
+1. **Pro (pago único de 4,99 €)**: desbloquea funciones Pro en las 10 apps.
+2. **Anuncios (AdSense)**: se muestran solo a usuarios gratis.
+3. **Donaciones**: un enlace de Ko-fi o PayPal en el pie de página.
+
+Todo se configura en **`shared/config.js`**. No hay que tocar nada más.
+
+## Puesta en marcha (unos 30 minutos)
+
+### 1. Publicar (gratis)
+Opción más fácil, **sin instalar nada**: entra en https://app.netlify.com/drop y arrastra la carpeta `micro-apps`.
+Al momento tendrás una URL pública.
+
+Opción con terminal (Vercel):
+```
+cd C:\Users\PC\micro-apps
+npx vercel login
+npx vercel --prod
+```
+
+### 2. Dominio (≈10 €/año, recomendado)
+Compra un dominio corto (en Namecheap, Cloudflare o Dondominio) y conéctalo en Netlify o Vercel
+(Domain settings → Add domain). Después pon el dominio en `siteUrl` dentro de `shared/config.js`.
+
+### 3. Cobrar la versión Pro
+1. Crea un producto de **4,99 €** en **Lemon Squeezy** o **Gumroad**. Ambos gestionan el IVA europeo por ti.
+   Stripe Payment Links también sirve, pero el IVA lo tendrías que gestionar tú.
+2. Genera códigos: `node tools/generar-codigos.mjs 100`
+   - Los hashes se añaden solos a `shared/config.js`, y es seguro publicarlos.
+   - Los códigos en texto quedan en `C:\Users\PC\micro-apps-CODIGOS-PRIVADOS.txt`, **fuera** del sitio. Nunca los publiques.
+3. En Gumroad o Lemon Squeezy, entrega un código por compra. Gumroad: "Content", o un mensaje de agradecimiento con el código.
+4. Pega el enlace de pago en `payLink` y vuelve a publicar.
+5. **Borra el código de prueba** (`PRUEBA-PRO-2026`) de `config.js` antes de vender.
+
+Atajo: si compartes `https://tu-dominio.com/?pro=CODIGO`, el Pro se activa con solo abrir el enlace.
+
+> Límite honesto: como no hay servidor, una persona con conocimientos técnicos podría saltarse el Pro.
+> Es lo normal en las herramientas de pago único de este tipo y, para empezar, compensa. Si las ventas despegan,
+> el siguiente paso es validar las licencias con la API de Lemon Squeezy desde una función serverless.
+
+### 4. Anuncios
+Cuando el dominio tenga algo de tráfico y contenido, solicita **Google AdSense**. Después pon `adsenseClient` y `adsenseSlot` en `config.js`.
+
+### 5. Conseguir tráfico (aquí está el dinero)
+- Da de alta el sitio en **Google Search Console** y envía `sitemap.xml` (cambia antes `tu-dominio.com` por tu dominio).
+- Cada app tiene ya su título y su descripción pensados para lo que busca la gente.
+- Publica cada herramienta en Reddit (r/autonomos, r/spain, r/emprendedores), en grupos de Facebook de autónomos, en Product Hunt y en foros.
+- Las apps de gastos y QR se comparten solas: cada enlace o QR compartido lleva a gente nueva al sitio.
+
+## Probar en local
+```
+cd C:\Users\PC\micro-apps
+python -m http.server 8080
+```
+Abre http://localhost:8080

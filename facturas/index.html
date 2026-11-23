@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generador de facturas gratis en PDF</title>
+<meta name="description" content="Crea facturas profesionales gratis en PDF con IVA e IRPF. Para autónomos y freelancers. Sin registro: tus datos no salen de tu navegador.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .lines .line{display:grid;grid-template-columns:minmax(0,1fr) 70px 100px 34px;gap:6px;margin-bottom:6px}
+  .inv{background:#fff;color:#1a1d29;border-radius:var(--radius);padding:40px;box-shadow:var(--shadow);border:1px solid var(--border);position:relative;overflow:hidden;font-size:14px}
+  .inv h1{font-size:28px;margin:0;color:#1a1d29}
+  .inv .top{display:flex;justify-content:space-between;gap:20px;margin-bottom:28px}
+  .inv .meta{text-align:right;color:#4a5068}
+  .inv .parties{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
+  .inv .parties h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#7a8099;margin-bottom:4px}
+  .inv .parties div{white-space:pre-line}
+  .inv table th{color:#7a8099;border-color:#e4e6ee}
+  .inv table td{border-color:#e4e6ee}
+  .inv .totals{margin-left:auto;width:280px;margin-top:16px}
+  .inv .totals div{display:flex;justify-content:space-between;padding:4px 0}
+  .inv .totals .grand{border-top:2px solid #1a1d29;margin-top:6px;padding-top:8px;font-weight:700;font-size:18px}
+  .inv .notes{margin-top:28px;color:#4a5068;white-space:pre-line}
+  .inv .logo{max-height:64px;max-width:200px;margin-bottom:10px;display:block}
+  .inv .wm{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:11px;color:#9aa0b5}
+  @media (max-width:600px){.inv{padding:20px}.inv .parties{grid-template-columns:1fr}.inv .top{flex-direction:column}.inv .meta{text-align:left}}
+  @media print{
+    .split{display:block}.editor{display:none!important}
+    .inv{box-shadow:none;border:0;border-radius:0;padding:0}
+    @page{margin:16mm}
+  }
+</style>
+</head>
+<body data-app="facturas">
+<main class="wrap">
+  <section class="hero no-print">
+    <h1>Generador de facturas gratis</h1>
+    <p>Rellena los datos y descarga tu factura en PDF. Calcula IVA e IRPF automáticamente y recuerda tus datos para la próxima vez.</p>
+  </section>
+
+  <div class="split">
+    <form class="editor stack" id="f" autocomplete="off" onsubmit="return false">
+      <div class="card stack">
+        <h2>Tus datos</h2>
+        <div><label>Nombre o empresa, NIF, dirección</label><textarea name="from" rows="4" placeholder="Ana García López&#10;NIF 12345678Z&#10;C/ Mayor 1, 28001 Madrid&#10;ana@email.com"></textarea></div>
+        <div class="row">
+          <button class="btn small" type="button" id="logoBtn">Añadir logo <span class="pro-tag">PRO</span></button>
+          <button class="btn small ghost" type="button" id="logoDel" hidden>Quitar logo</button>
+          <input type="file" id="logoFile" accept="image/*" hidden>
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Cliente</h2>
+        <div><label>Nombre, NIF, dirección</label><textarea name="to" rows="4" placeholder="Empresa Cliente S.L.&#10;CIF B12345678&#10;Av. Diagonal 100, Barcelona"></textarea></div>
+      </div>
+      <div class="card stack">
+        <h2>Factura</h2>
+        <div class="grid cols-2">
+          <div class="field"><label>Número</label><input name="number"></div>
+          <div class="field"><label>Moneda</label>
+            <select name="currency"><option>EUR</option><option>USD</option><option>MXN</option><option>COP</option><option>ARS</option><option>CLP</option><option>PEN</option><option>GBP</option></select></div>
+          <div class="field"><label>Fecha</label><input type="date" name="date"></div>
+          <div class="field"><label>Vencimiento</label><input type="date" name="due"></div>
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Conceptos</h2>
+        <div class="lines" id="lines"></div>
+        <button class="btn small" type="button" id="add">+ Añadir línea</button>
+        <div class="grid cols-2">
+          <div class="field"><label>IVA %</label><input name="tax" inputmode="decimal" value="21"></div>
+          <div class="field"><label>Retención IRPF %</label><input name="ret" inputmode="decimal" value="0"></div>
+        </div>
+        <div><label>Notas / forma de pago</label><textarea name="notes" rows="3" placeholder="Transferencia a ES00 0000 0000 0000 0000 0000"></textarea></div>
+      </div>
+      <div class="row">
+        <button class="btn primary grow" type="button" id="print">Descargar PDF</button>
+        <button class="btn" type="button" id="next" title="Guarda tus datos y prepara la siguiente factura">Nueva factura</button>
+      </div>
+      <p class="muted small">Consejo: en el diálogo de impresión elige «Guardar como PDF».</p>
+    </form>
+
+    <div>
+      <article class="inv" id="inv"></article>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, esc, money, num, store, requirePro, isPro, toast } = MA;
+  const f = $("#f");
+  const today = MA.isoDate();
+  const plus30 = MA.isoDate(new Date(Date.now() + 30 * 864e5));
+
+  const saved = store.get("inv", null);
+  const state = saved || {
+    from: "", to: "", number: new Date().getFullYear() + "-001", currency: "EUR",
+    date: today, due: plus30, tax: "21", ret: "0", notes: "", logo: "",
+    lines: [{ d: "Diseño de página web", q: "1", p: "850" }]
+  };
+  state.date = state.date || today;
+
+  function fill() {
+    for (const k of ["from", "to", "number", "currency", "date", "due", "tax", "ret", "notes"]) if (f[k]) f[k].value = state[k] ?? "";
+    renderLines();
+  }
+
+  function renderLines() {
+    const box = $("#lines");
+    box.innerHTML = `<div class="line small muted"><span>Descripción</span><span>Cant.</span><span>Precio</span><span></span></div>` +
+      state.lines.map((l, i) => `
+      <div class="line" data-i="${i}">
+        <input data-k="d" value="${esc(l.d)}" placeholder="Concepto" aria-label="Descripción">
+        <input data-k="q" value="${esc(l.q)}" inputmode="decimal" aria-label="Cantidad">
+        <input data-k="p" value="${esc(l.p)}" inputmode="decimal" aria-label="Precio">
+        <button class="btn small ghost danger" type="button" data-del aria-label="Borrar línea">✕</button>
+      </div>`).join("");
+  }
+
+  $("#lines").addEventListener("input", e => {
+    const row = e.target.closest(".line"); if (!row || !e.target.dataset.k) return;
+    state.lines[+row.dataset.i][e.target.dataset.k] = e.target.value; render();
+  });
+  $("#lines").addEventListener("click", e => {
+    if (!e.target.closest("[data-del]")) return;
+    state.lines.splice(+e.target.closest(".line").dataset.i, 1);
+    if (!state.lines.length) state.lines.push({ d: "", q: "1", p: "0" });
+    renderLines(); render();
+  });
+  $("#add").onclick = () => { state.lines.push({ d: "", q: "1", p: "" }); renderLines(); render(); $("#lines .line:last-child input").focus(); };
+
+  f.addEventListener("input", e => { if (e.target.name) { state[e.target.name] = e.target.value; render(); } });
+
+  $("#logoBtn").onclick = () => { if (requirePro("Logo en la factura")) $("#logoFile").click(); };
+  $("#logoFile").onchange = e => {
+    const file = e.target.files[0]; if (!file) return;
+    const r = new FileReader();
+    r.onload = () => { state.logo = r.result; render(); };
+    r.readAsDataURL(file);
+  };
+  $("#logoDel").onclick = () => { state.logo = ""; render(); };
+
+  function fmtDate(s) { if (!s) return ""; const [y, m, d] = s.split("-"); return `${d}/${m}/${y}`; }
+
+  function render() {
+    const cur = state.currency;
+    const sub = state.lines.reduce((s, l) => s + num(l.q) * num(l.p), 0);
+    const tax = sub * num(state.tax) / 100;
+    const ret = sub * num(state.ret) / 100;
+    const total = sub + tax - ret;
+    $("#logoDel").hidden = !state.logo;
+    $("#inv").innerHTML = `
+      <div class="top">
+        <div>${state.logo && isPro() ? `<img class="logo" src="${state.logo}" alt="">` : ""}<h1>FACTURA</h1></div>
+        <div class="meta">
+          <div><strong>Nº ${esc(state.number)}</strong></div>
+          <div>Fecha: ${fmtDate(state.date)}</div>
+          ${state.due ? `<div>Vencimiento: ${fmtDate(state.due)}</div>` : ""}
+        </div>
+      </div>
+      <div class="parties">
+        <div><h3>De</h3><div>${esc(state.from) || "<span style='color:#9aa0b5'>Tus datos</span>"}</div></div>
+        <div><h3>Para</h3><div>${esc(state.to) || "<span style='color:#9aa0b5'>Datos del cliente</span>"}</div></div>
+      </div>
+      <table>
+        <thead><tr><th>Concepto</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Importe</th></tr></thead>
+        <tbody>${state.lines.map(l => `<tr><td>${esc(l.d)}</td><td class="num">${num(l.q)}</td><td class="num">${money(num(l.p), cur)}</td><td class="num">${money(num(l.q) * num(l.p), cur)}</td></tr>`).join("")}</tbody>
+      </table>
+      <div class="totals">
+        <div><span>Base imponible</span><span>${money(sub, cur)}</span></div>
+        <div><span>IVA (${num(state.tax)}%)</span><span>${money(tax, cur)}</span></div>
+        ${num(state.ret) ? `<div><span>Retención IRPF (${num(state.ret)}%)</span><span>−${money(ret, cur)}</span></div>` : ""}
+        <div class="grand"><span>Total</span><span>${money(total, cur)}</span></div>
+      </div>
+      ${state.notes ? `<div class="notes">${esc(state.notes)}</div>` : ""}
+      ${isPro() ? "" : `<div class="wm">Factura creada gratis con ${esc(MA.config.brand)}</div>`}`;
+    store.set("inv", state);
+  }
+
+  $("#print").onclick = () => { render(); window.print(); };
+  $("#next").onclick = () => {
+    const m = String(state.number).match(/^(.*?)(\d+)$/);
+    state.number = m ? m[1] + String(+m[2] + 1).padStart(m[2].length, "0") : state.number;
+    state.to = ""; state.notes = state.notes; state.date = today; state.due = plus30;
+    state.lines = [{ d: "", q: "1", p: "" }];
+    fill(); render(); toast("Nueva factura " + state.number);
+  };
+  document.addEventListener("ma:pro", render);
+
+  fill(); render();
+})();
+</script>
+</body>
+</html>

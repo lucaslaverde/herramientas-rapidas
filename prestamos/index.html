@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de préstamos e hipotecas</title>
+<meta name="description" content="Calcula la cuota mensual de tu hipoteca o préstamo, los intereses totales y la tabla de amortización. Simula amortizaciones anticipadas. Gratis.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>.bar{height:14px;border-radius:7px;overflow:hidden;display:flex;background:var(--surface-2)}.bar i{display:block;height:100%}</style>
+</head>
+<body data-app="prestamos">
+<main class="wrap">
+  <section class="hero">
+    <h1>Calculadora de préstamos e hipotecas</h1>
+    <p>Descubre cuánto pagarás cada mes y cuánto te costará en intereses. Simula qué pasa si adelantas dinero cada mes.</p>
+  </section>
+  <div class="split">
+    <form class="card stack" id="f" onsubmit="return false">
+      <div><label>Importe del préstamo (€)</label><input name="p" inputmode="decimal" value="180000"></div>
+      <div class="grid cols-2">
+        <div class="field"><label>Interés anual (TIN %)</label><input name="r" inputmode="decimal" value="3.2"></div>
+        <div class="field"><label>Plazo (años)</label><input name="y" inputmode="decimal" value="30"></div>
+      </div>
+      <div><label>Aportación extra mensual (€)</label><input name="x" inputmode="decimal" value="0"></div>
+      <div><label>Sistema</label><select name="sys"><option value="fr">Francés (cuota fija)</option><option value="de">Alemán (amortización fija)</option></select></div>
+    </form>
+    <div class="stack">
+      <div class="grid cols-3">
+        <div class="stat"><div class="label">Cuota mensual</div><div class="value" id="cuota">–</div></div>
+        <div class="stat"><div class="label">Intereses totales</div><div class="value" id="int">–</div></div>
+        <div class="stat"><div class="label">Total a pagar</div><div class="value" id="tot">–</div></div>
+      </div>
+      <div class="card stack">
+        <div class="bar" aria-hidden="true"><i id="bp" style="background:var(--accent)"></i><i id="bi" style="background:var(--pro)"></i></div>
+        <div class="row small muted"><span>■ <span style="color:var(--accent)">Capital</span></span><span>■ <span style="color:var(--pro)">Intereses</span></span><span class="grow"></span><span id="saving"></span></div>
+      </div>
+      <div class="card stack">
+        <div class="row"><h2 class="grow" style="margin:0">Tabla de amortización</h2>
+          <select id="view" style="width:auto"><option value="y">Por años</option><option value="m">Por meses</option></select>
+          <button class="btn small" id="csv">Exportar CSV <span class="pro-tag">PRO</span></button></div>
+        <div class="table-scroll"><table><thead><tr><th id="h0">Año</th><th class="num">Cuota</th><th class="num">Intereses</th><th class="num">Capital</th><th class="num">Pendiente</th></tr></thead><tbody id="tb"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, money, num, download, toCSV, requirePro } = MA;
+  const f = $("#f");
+  let rows = [];
+
+  function schedule(P, rate, months, extra, sys) {
+    const i = rate / 100 / 12, out = [];
+    const base = sys === "fr" ? (i ? P * i / (1 - Math.pow(1 + i, -months)) : P / months) : 0;
+    let bal = P, m = 0;
+    while (bal > 0.005 && m < months) {
+      m++;
+      const interest = bal * i;
+      let principal = sys === "fr" ? base - interest : P / months;
+      principal = Math.min(bal, principal + extra);
+      bal -= principal;
+      out.push({ m, pay: principal + interest, interest, principal, bal: Math.max(0, bal) });
+    }
+    return out;
+  }
+
+  function calc() {
+    const P = num(f.p.value), r = num(f.r.value), months = Math.round(num(f.y.value) * 12), x = num(f.x.value), sys = f.sys.value;
+    if (P <= 0 || months <= 0) { rows = []; $("#tb").innerHTML = ""; return; }
+    rows = schedule(P, r, months, x, sys);
+    const base = x ? schedule(P, r, months, 0, sys) : rows;
+    const sumI = rows.reduce((s, o) => s + o.interest, 0);
+    $("#cuota").textContent = money(rows[0].pay) + (sys === "de" ? " (1.ª)" : "");
+    $("#int").textContent = money(sumI);
+    $("#tot").textContent = money(P + sumI);
+    $("#bp").style.width = (P / (P + sumI) * 100) + "%";
+    $("#bi").style.width = (sumI / (P + sumI) * 100) + "%";
+    if (x) {
+      const baseI = base.reduce((s, o) => s + o.interest, 0), dm = base.length - rows.length;
+      $("#saving").innerHTML = `<b class="ok">Ahorras ${money(baseI - sumI)}</b> y terminas ${Math.floor(dm / 12)} años y ${dm % 12} meses antes`;
+    } else $("#saving").textContent = "";
+    table();
+  }
+
+  function grouped() {
+    if ($("#view").value === "m") return rows.map(o => ({ k: o.m, ...o }));
+    const g = [];
+    rows.forEach(o => {
+      const y = Math.ceil(o.m / 12);
+      if (!g[y - 1]) g[y - 1] = { k: y, pay: 0, interest: 0, principal: 0, bal: 0 };
+      const t = g[y - 1]; t.pay += o.pay; t.interest += o.interest; t.principal += o.principal; t.bal = o.bal;
+    });
+    return g;
+  }
+
+  function table() {
+    $("#h0").textContent = $("#view").value === "m" ? "Mes" : "Año";
+    $("#tb").innerHTML = grouped().map(o => `<tr><td>${o.k}</td><td class="num">${money(o.pay)}</td><td class="num">${money(o.interest)}</td><td class="num">${money(o.principal)}</td><td class="num">${money(o.bal)}</td></tr>`).join("");
+  }
+
+  f.addEventListener("input", calc);
+  $("#view").onchange = table;
+  $("#csv").onclick = () => {
+    if (!requirePro("Exportar la tabla a Excel/CSV")) return;
+    const fx = n => n.toFixed(2).replace(".", ",");
+    download("amortizacion.csv", toCSV([["Mes", "Cuota", "Intereses", "Capital", "Pendiente"], ...rows.map(o => [o.m, fx(o.pay), fx(o.interest), fx(o.principal), fx(o.bal)])]), "text/csv");
+  };
+  calc();
+})();
+</script>
+</body>
+</html>

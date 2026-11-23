@@ -1,0 +1,5 @@
+# Códigos Pro en texto plano: NUNCA publicar
+tools/codigos-privados.txt
+.vercel
+.netlify
+node_modules

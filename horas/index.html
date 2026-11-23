@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registro de horas para freelancers</title>
+<meta name="description" content="Controla tus horas por proyecto con un cronómetro, calcula lo que tienes que facturar y expórtalo a Excel. Gratis, sin registro y funciona sin conexión.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .timer{font-size:clamp(2.4rem,7vw,3.6rem);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;text-align:center}
+  .running{color:var(--ok)}
+  .proj{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+</style>
+</head>
+<body data-app="horas">
+<main class="wrap">
+  <section class="hero">
+    <h1>Registro de horas</h1>
+    <p>Pulsa «Empezar» al ponerte a trabajar y «Parar» al terminar. Sabrás exactamente cuántas horas dedicas a cada cliente y cuánto tienes que cobrarle.</p>
+  </section>
+  <div class="split">
+    <div class="stack">
+      <div class="card stack">
+        <div class="timer" id="clock">00:00:00</div>
+        <div><label for="cur">Proyecto</label><select id="cur"></select></div>
+        <div><label for="note">¿En qué trabajas?</label><input id="note" placeholder="Diseño de la home"></div>
+        <button class="btn primary" id="go" style="width:100%;padding:14px">Empezar</button>
+      </div>
+      <div class="card stack">
+        <h2>Proyectos</h2>
+        <div id="projects"></div>
+        <form class="row" id="pf"><input class="grow" name="n" placeholder="Nuevo proyecto o cliente" required><input name="r" inputmode="decimal" placeholder="€/hora" style="width:90px"><button class="btn">Añadir</button></form>
+      </div>
+      <form class="card stack" id="mf">
+        <h2>Añadir horas a mano</h2>
+        <div class="grid cols-2">
+          <div class="field"><label>Fecha</label><input type="date" name="d" required></div>
+          <div class="field"><label>Horas (ej. 1,5)</label><input name="h" inputmode="decimal" required></div>
+        </div>
+        <div><label>Nota</label><input name="n"></div>
+        <button class="btn">Añadir al proyecto seleccionado</button>
+      </form>
+    </div>
+    <div class="stack">
+      <div class="card stack">
+        <div class="row"><h2 class="grow" style="margin:0">Resumen</h2>
+          <select id="period" style="width:auto"><option value="week">Esta semana</option><option value="month" selected>Este mes</option><option value="last">Mes pasado</option><option value="all">Todo</option></select></div>
+        <div class="grid cols-2">
+          <div class="stat"><div class="label">Horas</div><div class="value" id="sh">0</div></div>
+          <div class="stat"><div class="label">A facturar</div><div class="value" id="sm">0 €</div></div>
+        </div>
+        <table><thead><tr><th>Proyecto</th><th class="num">Horas</th><th class="num">Importe</th></tr></thead><tbody id="sum"></tbody></table>
+        <div class="row"><button class="btn" id="csv">Exportar a Excel (CSV) <span class="pro-tag">PRO</span></button></div>
+      </div>
+      <div class="card stack">
+        <h2>Registros</h2>
+        <div class="table-scroll"><table><thead><tr><th>Fecha</th><th>Proyecto</th><th>Nota</th><th class="num">Tiempo</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, esc, money, num, store, toast, download, toCSV, requirePro } = MA;
+  const COLORS = ["#4f46e5", "#0f8a5f", "#d97706", "#c0262d", "#0891b2", "#7c3aed", "#db2777"];
+  const S = store.get("hours", null) || { projects: [{ id: 1, name: "Mi primer cliente", rate: 30, c: COLORS[0] }], entries: [], active: null, cur: 1 };
+  const save = () => store.set("hours", S);
+  const P = id => S.projects.find(p => p.id === id);
+  const hms = ms => { const s = Math.floor(ms / 1000); return [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, "0")).join(":"); };
+  const hrs = ms => (ms / 36e5);
+  const fmtH = ms => hrs(ms).toFixed(2).replace(".", ",") + " h";
+  $("#mf").d.value = MA.isoDate();
+
+  function renderProjects() {
+    $("#cur").innerHTML = S.projects.map(p => `<option value="${p.id}" ${p.id === S.cur ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+    $("#projects").innerHTML = S.projects.map(p => `<div class="proj"><span><i class="dot" style="background:${p.c}"></i>${esc(p.name)}</span>
+      <input data-rate="${p.id}" value="${p.rate}" inputmode="decimal" style="width:80px" aria-label="Tarifa por hora de ${esc(p.name)}">
+      <button class="btn small ghost danger" data-delp="${p.id}" aria-label="Borrar proyecto">✕</button></div>`).join("") || `<p class="muted">Crea tu primer proyecto.</p>`;
+  }
+
+  function range() {
+    const now = new Date(), v = $("#period").value;
+    if (v === "week") { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [d.getTime(), Infinity]; }
+    if (v === "month") return [new Date(now.getFullYear(), now.getMonth(), 1).getTime(), Infinity];
+    if (v === "last") return [new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), new Date(now.getFullYear(), now.getMonth(), 1).getTime()];
+    return [0, Infinity];
+  }
+  const inRange = () => { const [a, b] = range(); return S.entries.filter(e => e.start >= a && e.start < b); };
+
+  function renderData() {
+    const list = inRange(), by = {};
+    let tot = 0, totM = 0;
+    list.forEach(e => { const ms = e.end - e.start; by[e.p] = (by[e.p] || 0) + ms; });
+    $("#sum").innerHTML = Object.entries(by).map(([id, ms]) => {
+      const p = P(+id) || { name: "(borrado)", rate: 0, c: "#999" }, m = hrs(ms) * p.rate; tot += ms; totM += m;
+      return `<tr><td><i class="dot" style="background:${p.c}"></i>${esc(p.name)}</td><td class="num">${fmtH(ms)}</td><td class="num">${money(m)}</td></tr>`;
+    }).join("") || `<tr><td colspan="3" class="muted">Sin horas en este periodo</td></tr>`;
+    $("#sh").textContent = fmtH(tot); $("#sm").textContent = money(totM);
+    $("#log").innerHTML = list.slice().sort((a, b) => b.start - a.start).map(e => {
+      const p = P(e.p) || { name: "(borrado)" };
+      return `<tr><td>${new Date(e.start).toLocaleDateString("es-ES")}</td><td>${esc(p.name)}</td><td>${esc(e.n || "")}</td><td class="num">${hms(e.end - e.start)}</td><td class="num"><button class="btn small ghost danger" data-dele="${e.id}" aria-label="Borrar registro">✕</button></td></tr>`;
+    }).join("") || `<tr><td colspan="5" class="muted">Sin registros</td></tr>`;
+  }
+
+  function tick() {
+    const a = S.active;
+    $("#clock").textContent = hms(a ? Date.now() - a.start : 0);
+    $("#clock").classList.toggle("running", !!a);
+    $("#go").textContent = a ? "Parar" : "Empezar";
+    document.title = a ? `⏱ ${hms(Date.now() - a.start)} · ${P(a.p)?.name || ""}` : "Registro de horas para freelancers";
+  }
+
+  $("#go").onclick = () => {
+    if (S.active) {
+      const a = S.active; S.active = null;
+      if (Date.now() - a.start > 1000) S.entries.push({ id: Date.now(), p: a.p, start: a.start, end: Date.now(), n: $("#note").value.trim() });
+      $("#note").value = ""; toast("Tiempo guardado");
+    } else {
+      if (!S.projects.length) return toast("Crea un proyecto primero");
+      S.active = { p: +$("#cur").value, start: Date.now() };
+    }
+    save(); tick(); renderData();
+  };
+  $("#cur").onchange = e => { S.cur = +e.target.value; if (S.active) S.active.p = S.cur; save(); };
+  $("#pf").onsubmit = e => {
+    e.preventDefault(); const f = e.target, id = Date.now();
+    S.projects.push({ id, name: f.n.value.trim(), rate: num(f.r.value), c: COLORS[S.projects.length % COLORS.length] });
+    S.cur = id; f.reset(); save(); renderProjects(); renderData();
+  };
+  $("#projects").addEventListener("input", e => { const id = +e.target.dataset.rate; if (id) { P(id).rate = num(e.target.value); save(); renderData(); } });
+  $("#projects").addEventListener("click", e => {
+    const b = e.target.closest("[data-delp]"); if (!b) return;
+    const id = +b.dataset.delp;
+    if (!confirm("¿Borrar el proyecto y todas sus horas?")) return;
+    S.projects = S.projects.filter(p => p.id !== id); S.entries = S.entries.filter(x => x.p !== id);
+    if (S.active?.p === id) S.active = null;
+    S.cur = S.projects[0]?.id; save(); renderProjects(); renderData(); tick();
+  });
+  $("#mf").onsubmit = e => {
+    e.preventDefault(); const f = e.target, h = num(f.h.value);
+    if (h <= 0 || !S.projects.length) return toast("Revisa las horas y el proyecto");
+    const start = new Date(f.d.value + "T09:00").getTime();
+    S.entries.push({ id: Date.now(), p: +$("#cur").value, start, end: start + h * 36e5, n: f.n.value.trim() });
+    f.h.value = ""; f.n.value = ""; save(); renderData(); toast("Horas añadidas");
+  };
+  $("#log").onclick = e => { const b = e.target.closest("[data-dele]"); if (b) { S.entries = S.entries.filter(x => x.id !== +b.dataset.dele); save(); renderData(); } };
+  $("#period").onchange = renderData;
+  $("#csv").onclick = () => {
+    if (!requirePro("Exportar tus horas a Excel")) return;
+    const fx = n => n.toFixed(2).replace(".", ",");
+    download("horas.csv", toCSV([["Fecha", "Proyecto", "Nota", "Horas", "Tarifa", "Importe"], ...inRange().map(e => { const p = P(e.p) || { name: "", rate: 0 }, h = hrs(e.end - e.start); return [new Date(e.start).toLocaleDateString("es-ES"), p.name, e.n || "", fx(h), fx(p.rate), fx(h * p.rate)]; })]), "text/csv");
+  };
+
+  renderProjects(); renderData(); tick();
+  setInterval(tick, 250);
+})();
+</script>
+</body>
+</html>

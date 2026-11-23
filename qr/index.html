@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generador de códigos QR gratis</title>
+<meta name="description" content="Crea códigos QR gratis para tu web, WiFi, WhatsApp, email o tarjeta de contacto. Personaliza colores y añade tu logo. Descarga en PNG o SVG. Sin caducidad.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .tabs{display:flex;flex-wrap:wrap;gap:6px}
+  .tabs .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .preview{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .preview canvas{width:100%;max-width:340px;height:auto;border-radius:12px;border:1px solid var(--border);background:#fff}
+</style>
+</head>
+<body data-app="qr">
+<main class="wrap">
+  <section class="hero">
+    <h1>Generador de códigos QR</h1>
+    <p>QR estáticos que <strong>nunca caducan</strong> y no pasan por ningún servidor. Ideales para menús, carteles, tarjetas de visita y redes WiFi.</p>
+  </section>
+  <div class="split">
+    <div class="stack">
+      <div class="card stack">
+        <div class="tabs" id="tabs">
+          <button class="btn small" data-t="url" aria-pressed="true">Web</button>
+          <button class="btn small" data-t="text">Texto</button>
+          <button class="btn small" data-t="wifi">WiFi</button>
+          <button class="btn small" data-t="wa">WhatsApp</button>
+          <button class="btn small" data-t="mail">Email</button>
+          <button class="btn small" data-t="vcard">Contacto</button>
+        </div>
+        <div id="fields" class="stack"></div>
+      </div>
+      <div class="card stack">
+        <h2>Diseño</h2>
+        <div class="grid cols-2">
+          <div class="field"><label>Color</label><input type="color" id="fg" value="#111827"></div>
+          <div class="field"><label>Fondo</label><input type="color" id="bg" value="#ffffff"></div>
+          <div class="field"><label>Tamaño (px)</label><select id="size"><option>512</option><option selected>1024</option><option>2048</option></select></div>
+          <div class="field"><label>Corrección de errores</label><select id="ecl"><option value="L">Baja</option><option value="M" selected>Media</option><option value="Q">Alta</option><option value="H">Máxima</option></select></div>
+        </div>
+        <label class="check"><input type="checkbox" id="round"> Puntos redondeados</label>
+        <div class="row">
+          <button class="btn small" id="logoBtn" type="button">Añadir logo <span class="pro-tag">PRO</span></button>
+          <button class="btn small ghost" id="logoDel" type="button" hidden>Quitar logo</button>
+          <input type="file" id="logoFile" accept="image/*" hidden>
+        </div>
+      </div>
+    </div>
+    <div class="card preview">
+      <canvas id="cv" width="1024" height="1024" aria-label="Vista previa del código QR"></canvas>
+      <p class="muted small" id="info"></p>
+      <div class="row">
+        <button class="btn primary" id="png">Descargar PNG</button>
+        <button class="btn" id="svg">SVG <span class="pro-tag">PRO</span></button>
+        <button class="btn" id="copy">Copiar imagen</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script src="../shared/vendor/qrcode.js"></script>
+<script>
+(() => {
+  const { $, $$, esc, toast, download, requirePro, isPro } = MA;
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+
+  const forms = {
+    url: [["u", "Dirección web", "https://"]],
+    text: [["t", "Texto", "", "textarea"]],
+    wifi: [["s", "Nombre de la red (SSID)", ""], ["p", "Contraseña", ""], ["e", "Seguridad", "WPA", "select:WPA,WEP,nopass"]],
+    wa: [["n", "Teléfono con prefijo (ej. 34600111222)", ""], ["m", "Mensaje (opcional)", "", "textarea"]],
+    mail: [["to", "Email", ""], ["su", "Asunto", ""], ["b", "Mensaje", "", "textarea"]],
+    vcard: [["fn", "Nombre", ""], ["ln", "Apellidos", ""], ["tel", "Teléfono", ""], ["em", "Email", ""], ["org", "Empresa", ""], ["web", "Web", ""]]
+  };
+  let type = "url", logo = null;
+  const vals = { u: "https://" };
+
+  function renderFields() {
+    $("#fields").innerHTML = forms[type].map(([k, l, d, kind]) => {
+      if (!(k in vals)) vals[k] = d;
+      const v = esc(vals[k]);
+      if (kind === "textarea") return `<div><label for="f_${k}">${l}</label><textarea id="f_${k}" data-k="${k}" rows="3">${v}</textarea></div>`;
+      if (kind && kind.startsWith("select:")) return `<div><label for="f_${k}">${l}</label><select id="f_${k}" data-k="${k}">${kind.slice(7).split(",").map(o => `<option ${o === vals[k] ? "selected" : ""}>${o}</option>`).join("")}</select></div>`;
+      return `<div><label for="f_${k}">${l}</label><input id="f_${k}" data-k="${k}" value="${v}"></div>`;
+    }).join("");
+  }
+
+  const wifiEsc = s => String(s).replace(/([\\;,:"])/g, "\\$1");
+  function payload() {
+    const v = vals;
+    switch (type) {
+      case "url": return (v.u || "").trim();
+      case "text": return v.t || "";
+      case "wifi": return v.s ? `WIFI:T:${v.e === "nopass" ? "nopass" : v.e};S:${wifiEsc(v.s)};${v.e === "nopass" ? "" : "P:" + wifiEsc(v.p || "") + ";"};` : "";
+      case "wa": { const n = (v.n || "").replace(/\D/g, ""); return n ? `https://wa.me/${n}${v.m ? "?text=" + encodeURIComponent(v.m) : ""}` : ""; }
+      case "mail": { if (!v.to) return ""; const q = []; if (v.su) q.push("subject=" + encodeURIComponent(v.su)); if (v.b) q.push("body=" + encodeURIComponent(v.b)); return `mailto:${v.to}${q.length ? "?" + q.join("&") : ""}`; }
+      case "vcard": return (v.fn || v.ln) ? ["BEGIN:VCARD", "VERSION:3.0", `N:${v.ln || ""};${v.fn || ""}`, `FN:${[v.fn, v.ln].filter(Boolean).join(" ")}`, v.org && `ORG:${v.org}`, v.tel && `TEL:${v.tel}`, v.em && `EMAIL:${v.em}`, v.web && `URL:${v.web}`, "END:VCARD"].filter(Boolean).join("\n") : "";
+    }
+    return "";
+  }
+
+  function build() {
+    const data = payload() || " ";
+    const ecl = logo && isPro() ? "H" : $("#ecl").value;
+    const qr = qrcode(0, ecl);
+    qr.addData(data);
+    qr.make();
+    return qr;
+  }
+
+  function draw(canvas, size) {
+    let qr;
+    try { qr = build(); } catch (e) { $("#info").textContent = "Demasiado texto para un QR."; return false; }
+    const n = qr.getModuleCount(), quiet = 4, cell = size / (n + quiet * 2);
+    canvas.width = canvas.height = size;
+    const c = canvas.getContext("2d");
+    c.fillStyle = $("#bg").value; c.fillRect(0, 0, size, size);
+    c.fillStyle = $("#fg").value;
+    const round = $("#round").checked;
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) {
+      if (!qr.isDark(r, col)) continue;
+      const x = (col + quiet) * cell, y = (r + quiet) * cell;
+      if (round) { c.beginPath(); c.arc(x + cell / 2, y + cell / 2, cell * 0.46, 0, Math.PI * 2); c.fill(); }
+      else c.fillRect(Math.floor(x), Math.floor(y), Math.ceil(cell), Math.ceil(cell));
+    }
+    if (logo && isPro()) {
+      const L = size * 0.22, p = size * 0.015, x = (size - L) / 2;
+      c.fillStyle = $("#bg").value; c.fillRect(x - p, x - p, L + p * 2, L + p * 2);
+      const ratio = Math.min(L / logo.width, L / logo.height), w = logo.width * ratio, h = logo.height * ratio;
+      c.drawImage(logo, (size - w) / 2, (size - h) / 2, w, h);
+    }
+    const data = payload();
+    $("#info").textContent = data ? `${n}×${n} módulos · ${[...data].length} caracteres` : "Rellena los datos para generar tu QR";
+    return true;
+  }
+
+  function svg() {
+    const qr = build(), n = qr.getModuleCount(), q = 4, s = n + q * 2, fg = $("#fg").value, round = $("#round").checked;
+    let d = "";
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) {
+      d += round ? `<circle cx="${col + q + .5}" cy="${r + q + .5}" r=".46"/>` : `<rect x="${col + q}" y="${r + q}" width="1" height="1"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" shape-rendering="${round ? "auto" : "crispEdges"}"><rect width="100%" height="100%" fill="${$("#bg").value}"/><g fill="${fg}">${d}</g></svg>`;
+  }
+
+  const update = () => draw($("#cv"), 1024);
+
+  $("#tabs").onclick = e => {
+    const b = e.target.closest("[data-t]"); if (!b) return;
+    type = b.dataset.t;
+    $$("#tabs .btn").forEach(x => x.setAttribute("aria-pressed", x === b));
+    renderFields(); update();
+  };
+  $("#fields").addEventListener("input", e => { if (e.target.dataset.k) { vals[e.target.dataset.k] = e.target.value; update(); } });
+  ["fg", "bg", "ecl", "round"].forEach(id => $("#" + id).addEventListener("input", update));
+
+  $("#logoBtn").onclick = () => { if (requirePro("Logo en el código QR")) $("#logoFile").click(); };
+  $("#logoFile").onchange = e => {
+    const file = e.target.files[0]; if (!file) return;
+    const img = new Image();
+    img.onload = () => { logo = img; $("#logoDel").hidden = false; update(); };
+    img.src = URL.createObjectURL(file);
+  };
+  $("#logoDel").onclick = () => { logo = null; $("#logoDel").hidden = true; update(); };
+  document.addEventListener("ma:pro", update);
+
+  $("#png").onclick = () => {
+    if (!payload()) return toast("Primero rellena los datos");
+    const c = document.createElement("canvas");
+    if (draw(c, +$("#size").value)) c.toBlob(b => download("codigo-qr.png", b), "image/png");
+    update();
+  };
+  $("#svg").onclick = () => {
+    if (!payload()) return toast("Primero rellena los datos");
+    if (requirePro("Descarga en SVG (vectorial)")) download("codigo-qr.svg", svg(), "image/svg+xml");
+  };
+  $("#copy").onclick = () => {
+    if (!navigator.clipboard || !window.ClipboardItem) return toast("Tu navegador no permite copiar imágenes");
+    $("#cv").toBlob(b => navigator.clipboard.write([new ClipboardItem({ "image/png": b })]).then(() => toast("Imagen copiada"), () => toast("No se pudo copiar")));
+  };
+
+  renderFields(); update();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de margen y precio de venta</title>
+<meta name="description" content="Calcula el precio de venta, el margen de beneficio y el markup con IVA, envío y comisiones de Amazon, Etsy, Shopify o Mercado Libre. Para tiendas online y emprendedores.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>.seg{display:flex;flex-wrap:wrap;gap:6px}.seg .btn{white-space:normal;flex:1 1 140px}.seg .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}</style>
+</head>
+<body data-app="margenes">
+<main class="wrap">
+  <section class="hero">
+    <h1>Calculadora de margen y precio de venta</h1>
+    <p>Descubre a qué precio vender para ganar lo que quieres, o cuánto ganas de verdad con tu precio actual después de IVA, envío y comisiones.</p>
+  </section>
+  <div class="split">
+    <form class="card stack" id="f" onsubmit="return false">
+      <div class="seg" id="mode"><button class="btn small" data-m="price" aria-pressed="true">Quiero un margen → precio</button><button class="btn small" data-m="margin">Tengo un precio → margen</button></div>
+      <div><label>Producto</label><input name="name" placeholder="Camiseta básica"></div>
+      <div class="grid cols-2">
+        <div class="field"><label>Coste del producto</label><input name="cost" inputmode="decimal" value="8"></div>
+        <div class="field"><label>Envío / embalaje</label><input name="ship" inputmode="decimal" value="3"></div>
+        <div class="field"><label>Publicidad por venta</label><input name="ads" inputmode="decimal" value="2"></div>
+        <div class="field"><label>IVA %</label><input name="vat" inputmode="decimal" value="21"></div>
+      </div>
+      <div><label>Plataforma</label><select name="plat" id="plat">
+        <option value="0|0">Venta directa (sin comisión)</option>
+        <option value="15|0">Amazon (~15 %)</option>
+        <option value="10.5|0.35">Etsy (~6,5 % + pago ~4 % + 0,35)</option>
+        <option value="2.1|0.25">Shopify Payments (~2,1 % + 0,25)</option>
+        <option value="13|0">Mercado Libre (~13 %)</option>
+        <option value="1.5|0.25">Stripe (~1,5 % + 0,25)</option>
+        <option value="3.4|0.35">PayPal (~3,4 % + 0,35)</option>
+      </select><p class="muted small" style="margin:4px 0 0">Comisiones aproximadas: ajústalas a tu tarifa real.</p></div>
+      <div class="grid cols-2">
+        <div class="field"><label>Comisión %</label><input name="pct" inputmode="decimal" value="0"></div>
+        <div class="field"><label>Comisión fija</label><input name="fix" inputmode="decimal" value="0"></div>
+      </div>
+      <div id="inM"><label>Margen deseado sobre precio sin IVA: <span id="mv">40</span>%</label><input type="range" name="m" min="0" max="90" value="40"></div>
+      <div id="inP" hidden><label>Precio de venta (IVA incluido)</label><input name="p" inputmode="decimal" value="29.90"></div>
+    </form>
+    <div class="stack">
+      <div class="grid cols-3">
+        <div class="stat"><div class="label" id="l1">Precio de venta</div><div class="value" id="v1">–</div></div>
+        <div class="stat"><div class="label">Beneficio por venta</div><div class="value" id="v2">–</div></div>
+        <div class="stat"><div class="label">Margen / Markup</div><div class="value" id="v3">–</div></div>
+      </div>
+      <div class="card stack">
+        <h2>Desglose del precio</h2>
+        <table><tbody id="bd"></tbody></table>
+        <p class="small" id="msg"></p>
+        <div class="row"><button class="btn" id="save">Guardar en mi lista</button></div>
+      </div>
+      <div class="card stack">
+        <div class="row"><h2 class="grow" style="margin:0">Mis productos</h2><button class="btn small" id="csv">Exportar CSV <span class="pro-tag">PRO</span></button></div>
+        <table><thead><tr><th>Producto</th><th class="num">Precio</th><th class="num">Beneficio</th><th class="num">Margen</th><th></th></tr></thead><tbody id="list"></tbody></table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, $$, esc, money, num, store, toast, download, toCSV, requirePro } = MA;
+  const f = $("#f");
+  let mode = "price", last = null;
+  const list = store.get("margins", []);
+  const pc = n => isFinite(n) ? (n * 100).toFixed(1).replace(".", ",") + " %" : "–";
+
+  function calc() {
+    const cost = num(f.cost.value), ship = num(f.ship.value), ads = num(f.ads.value), v = num(f.vat.value) / 100;
+    const pct = num(f.pct.value) / 100, fix = num(f.fix.value), C = cost + ship + ads + fix;
+    $("#mv").textContent = f.m.value;
+    let P;
+    if (mode === "price") {
+      const m = num(f.m.value) / 100, den = (1 - m) / (1 + v) - pct;
+      if (den <= 0) { show(null, "Con esas comisiones e IVA ese margen es imposible. Baja el margen."); return; }
+      P = C / den;
+    } else P = num(f.p.value);
+    const net = P / (1 + v), vat = P - net, fees = P * pct + fix, profit = net - cost - ship - ads - fees;
+    last = { name: f.name.value || "Producto", P, profit, margin: net ? profit / net : 0, markup: cost ? profit / cost : 0 };
+    show({ P, net, vat, fees, cost, ship, ads, profit });
+  }
+
+  function show(r, err) {
+    if (!r) { ["v1", "v2", "v3"].forEach(id => $("#" + id).textContent = "–"); $("#bd").innerHTML = ""; $("#msg").innerHTML = `<span class="danger-t">${err}</span>`; last = null; return; }
+    $("#l1").textContent = mode === "price" ? "Precio recomendado (con IVA)" : "Precio de venta";
+    $("#v1").textContent = money(r.P);
+    $("#v2").innerHTML = `<span class="${r.profit >= 0 ? "ok" : "danger-t"}">${money(r.profit)}</span>`;
+    $("#v3").textContent = `${pc(last.margin)} / ${pc(last.markup)}`;
+    const rows = [["Precio pagado por el cliente", r.P], ["IVA (a Hacienda)", -r.vat], ["Comisiones de plataforma y pago", -r.fees], ["Coste del producto", -r.cost], ["Envío y embalaje", -r.ship], ["Publicidad", -r.ads]];
+    $("#bd").innerHTML = rows.map(([l, n]) => `<tr><td>${l}</td><td class="num">${money(n)}</td></tr>`).join("") + `<tr><td><b>Te queda limpio</b></td><td class="num"><b class="${r.profit >= 0 ? "ok" : "danger-t"}">${money(r.profit)}</b></td></tr>`;
+    const be = (r.cost + r.ship + r.ads + num(f.fix.value)) / (1 / (1 + num(f.vat.value) / 100) - num(f.pct.value) / 100);
+    $("#msg").innerHTML = r.profit < 0 ? `<span class="danger-t">Pierdes dinero con cada venta.</span> Precio mínimo para no perder: <b>${money(be)}</b>.`
+      : `Precio mínimo para no perder dinero: <b>${money(be)}</b>. ${mode === "price" ? `Redondeado comercial: <b>${money(Math.ceil(r.P) - 0.01)}</b>.` : ""}`;
+  }
+
+  function renderList() {
+    $("#list").innerHTML = list.map((o, i) => `<tr><td>${esc(o.name)}</td><td class="num">${money(o.P)}</td><td class="num ${o.profit >= 0 ? "ok" : "danger-t"}">${money(o.profit)}</td><td class="num">${pc(o.margin)}</td><td class="num"><button class="btn small ghost danger" data-del="${i}" aria-label="Borrar">✕</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Guarda productos para compararlos</td></tr>`;
+    store.set("margins", list);
+  }
+
+  $("#plat").onchange = e => { const [p, x] = e.target.value.split("|"); f.pct.value = p; f.fix.value = x; calc(); };
+  $("#mode").onclick = e => {
+    const b = e.target.closest("[data-m]"); if (!b) return;
+    if (b.dataset.m === "margin" && last && mode === "price") f.p.value = last.P.toFixed(2);
+    mode = b.dataset.m; $$("#mode .btn").forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("#inM").hidden = mode !== "price"; $("#inP").hidden = mode === "price"; calc();
+  };
+  f.addEventListener("input", calc);
+  $("#save").onclick = () => { if (!last) return; list.unshift({ ...last }); renderList(); toast("Guardado"); };
+  $("#list").onclick = e => { const b = e.target.closest("[data-del]"); if (b) { list.splice(+b.dataset.del, 1); renderList(); } };
+  $("#csv").onclick = () => {
+    if (!requirePro("Exportar tus productos a CSV")) return;
+    const fx = n => n.toFixed(2).replace(".", ",");
+    download("margenes.csv", toCSV([["Producto", "Precio", "Beneficio", "Margen %", "Markup %"], ...list.map(o => [o.name, fx(o.P), fx(o.profit), fx(o.margin * 100), fx(o.markup * 100)])]), "text/csv");
+  };
+  calc(); renderList();
+})();
+</script>
+</body>
+</html>
