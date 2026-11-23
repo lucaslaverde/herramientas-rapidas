@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora sueldo neto 2026 España</title>
+<meta name="description" content="Calcula tu sueldo neto 2026 a partir del bruto anual: retención de IRPF y cotización a la Seguridad Social, en 12 o 14 pagas. Según el algoritmo de retenciones de la Agencia Tributaria.">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body data-app="sueldo-neto">
+<main class="wrap">
+  <section class="hero">
+    <h1>Calculadora de sueldo neto 2026</h1>
+    <p>Pon tu salario bruto anual y te decimos cuánto cobrarás cada mes, cuánto te retienen de IRPF y cuánto pagas a la Seguridad Social.</p>
+  </section>
+  <div class="split">
+    <form class="card stack" id="f" onsubmit="return false">
+      <div><label>Salario bruto anual (€)</label><input name="gross" inputmode="decimal" value="30000"></div>
+      <div class="grid cols-2">
+        <div class="field"><label>Número de pagas</label><select name="pagas"><option value="12">12 (extras prorrateadas)</option><option value="14" selected>14</option></select></div>
+        <div class="field"><label>Contrato</label><select name="contract"><option value="ind">Indefinido</option><option value="temp">Temporal</option><option value="short">Temporal de menos de 1 año</option></select></div>
+      </div>
+      <div><label>Situación familiar</label><select name="sit">
+        <option value="3">Soltero/a, o casado/a con cónyuge que trabaja</option>
+        <option value="2">Casado/a, cónyuge sin ingresos (menos de 1.500 €/año)</option>
+        <option value="1">Familia monoparental (soltero/a con hijos)</option>
+      </select></div>
+      <div class="grid cols-2">
+        <div class="field"><label>Hijos menores de 25</label><input name="kids" type="number" min="0" max="10" value="0"></div>
+        <div class="field"><label>De ellos, menores de 3 años</label><input name="kids3" type="number" min="0" max="10" value="0"></div>
+      </div>
+      <label class="check"><input type="checkbox" name="shared" checked> Los hijos se reparten con el otro progenitor</label>
+      <label class="check"><input type="checkbox" name="old"> Tengo 65 años o más</label>
+    </form>
+    <div class="stack">
+      <div class="grid cols-3">
+        <div class="stat"><div class="label" id="lm">Neto al mes</div><div class="value" id="vm">–</div></div>
+        <div class="stat"><div class="label">Neto al año</div><div class="value" id="va">–</div></div>
+        <div class="stat"><div class="label">Tipo de IRPF</div><div class="value" id="vt">–</div></div>
+      </div>
+      <div class="card stack">
+        <h2>Desglose anual</h2>
+        <table><tbody id="bd"></tbody></table>
+        <p class="small muted" id="note"></p>
+      </div>
+      <div class="card small muted stack">
+        <strong style="color:var(--text)">Cómo lo calculamos</strong>
+        <div>Seguimos el algoritmo de retenciones 2026 de la Agencia Tributaria: cotización del trabajador del 6,50 % (indefinido) o del 6,55 % (temporal), con base máxima de 5.101,20 €/mes; reducción por rendimientos del trabajo; 2.000 € de gastos deducibles; escala de retención del 19 % al 47 %; mínimo personal y familiar; y límites de exención y del 43 %.</div>
+        <div>Es una estimación para territorio común: no incluye las particularidades del País Vasco ni de Navarra, ni la cuota de solidaridad de los sueldos muy altos. La declaración de la renta puede salirte a pagar o a devolver.</div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, money, num } = MA;
+  const f = $("#f");
+  const SCALE = [[0, 0, 12450, .19], [12450, 2365.5, 20200, .24], [20200, 4225.5, 35200, .30], [35200, 8725.5, 60000, .37], [60000, 17901.5, 300000, .45], [300000, 125901.5, Infinity, .47]];
+  const LIMITS = { 1: [null, 17644, 18694], 2: [17197, 18130, 19262], 3: [15876, 16342, 16867] };
+  const BASE_MAX_YEAR = 5101.20 * 12;
+
+  const escala = b => { if (b <= 0) return 0; for (let i = SCALE.length - 1; i >= 0; i--) { const [from, q, , r] = SCALE[i]; if (b > from) return q + (b - from) * r; } return 0; };
+  function reduccion(rn) {
+    if (rn <= 14852) return 7302;
+    if (rn <= 17673.52) return 7302 - 1.75 * (rn - 14852);
+    if (rn < 19747.5) return 2364.34 - 1.14 * (rn - 17673.52);
+    return 0;
+  }
+
+  function calc() {
+    const gross = num(f.gross.value), pagas = +f.pagas.value, contract = f.contract.value;
+    let kids = Math.max(0, Math.round(num(f.kids.value))), kids3 = Math.min(kids, Math.max(0, Math.round(num(f.kids3.value))));
+    let sit = +f.sit.value; if (sit === 1 && kids === 0) sit = 3;
+    if (gross <= 0) return;
+
+    const ssRate = contract === "ind" ? 0.065 : 0.0655;
+    const ss = Math.min(gross, BASE_MAX_YEAR) * ssRate;
+    const rn = gross - ss;
+    const red = Math.max(0, reduccion(rn));
+    const base = Math.max(0, rn - red - 2000);
+
+    const DESC = [2400, 2700, 4000, 4500];
+    let mDesc = 0; for (let i = 0; i < kids; i++) mDesc += DESC[Math.min(i, 3)];
+    mDesc += 2800 * kids3;
+    if (f.shared.checked && sit !== 1) mDesc /= 2;
+    const minimo = 5550 + (f.old.checked ? 1150 : 0) + mDesc;
+
+    let cuota = Math.max(0, escala(base) - escala(minimo));
+    const limit = LIMITS[sit][Math.min(kids, 2)] ?? LIMITS[3][0];
+    let exento = false;
+    if (gross <= limit) { cuota = 0; exento = true; }
+    else if (gross <= 35200) cuota = Math.min(cuota, 0.43 * (gross - limit));
+    let tipo = Math.floor(cuota / gross * 10000) / 100;
+    if (contract === "short" && tipo < 2) tipo = 2;
+    const irpf = gross * tipo / 100;
+    const net = gross - ss - irpf;
+
+    $("#va").textContent = money(net);
+    $("#vt").textContent = tipo.toFixed(2).replace(".", ",") + " %";
+    if (pagas === 14) {
+      const paga = gross / 14, normal = paga - ss / 12 - paga * tipo / 100, extra = paga * (1 - tipo / 100);
+      $("#lm").textContent = "Neto al mes (14 pagas)";
+      $("#vm").textContent = money(normal);
+      $("#note").innerHTML = `Cobrarás <b>${money(normal)}</b> en 12 nóminas y <b>${money(extra)}</b> en cada una de las 2 pagas extra (normalmente en junio y diciembre).`;
+    } else {
+      $("#lm").textContent = "Neto al mes (12 pagas)";
+      $("#vm").textContent = money(net / 12);
+      $("#note").textContent = "";
+    }
+    if (exento) $("#note").innerHTML += ` <span class="ok">Con tu salario y situación no se aplica retención de IRPF.</span>`;
+    $("#bd").innerHTML = [
+      ["Salario bruto anual", gross],
+      [`Seguridad Social (${(ssRate * 100).toFixed(2).replace(".", ",")} %)`, -ss],
+      [`Retención de IRPF (${tipo.toFixed(2).replace(".", ",")} %)`, -irpf]
+    ].map(([l, v]) => `<tr><td>${l}</td><td class="num">${money(v)}</td></tr>`).join("") +
+      `<tr><td><b>Sueldo neto anual</b></td><td class="num"><b class="ok">${money(net)}</b></td></tr>` +
+      `<tr><td class="muted small">Base para la retención / mínimo personal y familiar</td><td class="num muted small">${money(base)} / ${money(minimo)}</td></tr>`;
+  }
+  f.addEventListener("input", calc);
+  calc();
+})();
+</script>
+</body>
+</html>

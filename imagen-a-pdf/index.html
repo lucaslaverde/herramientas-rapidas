@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Convertir JPG a PDF gratis</title>
+<meta name="description" content="Convierte imágenes JPG, PNG o fotos del móvil en un único PDF. Elige tamaño A4 o Carta y márgenes. Gratis y sin subir tus fotos a internet.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+  .im{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px}
+  .im img{width:100%;aspect-ratio:3/4;object-fit:contain;background:#fff;border-radius:6px}
+  .im .tools{display:flex;justify-content:space-between}
+  .im .tools button{border:0;background:transparent;color:var(--text);cursor:pointer;padding:2px 6px;border-radius:6px}
+  .im .tools button:hover{background:var(--surface)}
+</style>
+</head>
+<body data-app="imagen-a-pdf">
+<main class="wrap">
+  <section class="hero">
+    <h1>Convertir imágenes a PDF</h1>
+    <p>Junta fotos o capturas en un solo PDF. Perfecto para enviar documentos escaneados con el móvil, recibos o apuntes. Tus fotos no salen de tu dispositivo.</p>
+  </section>
+  <div class="split">
+    <div class="card stack">
+      <h2>Ajustes</h2>
+      <div><label for="size">Tamaño de página</label><select id="size"><option value="a4">A4</option><option value="letter">Carta (EE. UU.)</option><option value="fit">Igual que la imagen</option></select></div>
+      <div><label for="orient">Orientación</label><select id="orient"><option value="auto">Automática</option><option value="p">Vertical</option><option value="l">Horizontal</option></select></div>
+      <div><label for="margin">Margen</label><select id="margin"><option value="0">Sin margen</option><option value="20" selected>Pequeño</option><option value="40">Normal</option></select></div>
+      <div><label for="q">Calidad: <span id="qv">85</span>%</label><input type="range" id="q" min="40" max="100" value="85"></div>
+      <p class="muted small" style="margin:0">Gratis: hasta 10 imágenes por PDF. Con Pro, sin límite.</p>
+    </div>
+    <div class="stack">
+      <label class="dropzone" id="drop">
+        <input type="file" id="file" accept="image/*" multiple hidden>
+        <div class="big">Suelta aquí tus imágenes</div>
+        <div class="muted">o haz clic para elegirlas · JPG, PNG o WebP</div>
+      </label>
+      <div class="card stack" id="work" hidden>
+        <div class="row"><h2 class="grow" style="margin:0">Páginas</h2><span class="muted small" id="count"></span></div>
+        <div class="imgs" id="imgs"></div>
+        <div class="row"><button class="btn primary" id="make">Crear PDF</button><button class="btn ghost danger" id="clear">Vaciar</button></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script src="../shared/vendor/pdf-lib.min.js"></script>
+<script>
+(() => {
+  const { $, toast, download, isPro, openPro } = MA;
+  const FREE = 10, SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
+  let items = [];
+  $("#q").oninput = () => $("#qv").textContent = $("#q").value;
+
+  function add(list) {
+    let imgs = [...list].filter(f => f.type.startsWith("image/"));
+    if (!imgs.length) return toast("Elige archivos de imagen");
+    if (!isPro() && items.length + imgs.length > FREE) {
+      imgs = imgs.slice(0, Math.max(0, FREE - items.length));
+      toast(`Versión gratis: hasta ${FREE} imágenes`); setTimeout(() => openPro("Más de 10 imágenes por PDF"), 600);
+    }
+    imgs.forEach(f => items.push({ f, url: URL.createObjectURL(f), rot: 0 }));
+    render();
+  }
+  function render() {
+    $("#work").hidden = !items.length;
+    $("#count").textContent = items.length + " imagen" + (items.length === 1 ? "" : "es");
+    $("#imgs").innerHTML = items.map((it, i) => `<div class="im" data-i="${i}"><img src="${it.url}" alt="" style="transform:rotate(${it.rot}deg)"><div class="tools"><button data-a="l" aria-label="Mover antes">←</button><button data-a="r" aria-label="Girar">⟳</button><button data-a="d" aria-label="Quitar">✕</button><button data-a="n" aria-label="Mover después">→</button></div></div>`).join("");
+  }
+  $("#imgs").onclick = e => {
+    const b = e.target.closest("button[data-a]"); if (!b) return;
+    const i = +b.closest(".im").dataset.i, a = b.dataset.a;
+    if (a === "r") items[i].rot = (items[i].rot + 90) % 360;
+    if (a === "d") { URL.revokeObjectURL(items[i].url); items.splice(i, 1); }
+    if (a === "l" && i > 0) [items[i - 1], items[i]] = [items[i], items[i - 1]];
+    if (a === "n" && i < items.length - 1) [items[i + 1], items[i]] = [items[i], items[i + 1]];
+    render();
+  };
+
+  // Dibuja la imagen (con giro) en un canvas y devuelve JPEG: funciona con cualquier formato que lea el navegador
+  async function toJpeg(it) {
+    const bmp = await createImageBitmap(it.f);
+    const swap = it.rot % 180 !== 0, w = swap ? bmp.height : bmp.width, h = swap ? bmp.width : bmp.height;
+    const scale = Math.min(1, 3000 / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    x.translate(c.width / 2, c.height / 2); x.rotate(it.rot * Math.PI / 180);
+    x.drawImage(bmp, -bmp.width * scale / 2, -bmp.height * scale / 2, bmp.width * scale, bmp.height * scale);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", +$("#q").value / 100));
+    return { bytes: await blob.arrayBuffer(), w: c.width, h: c.height };
+  }
+
+  $("#make").onclick = async () => {
+    if (!items.length) return;
+    const btn = $("#make"); btn.disabled = true; btn.textContent = "Creando…";
+    try {
+      const { PDFDocument } = PDFLib, doc = await PDFDocument.create();
+      const m = +$("#margin").value, size = $("#size").value, orient = $("#orient").value;
+      for (const it of items) {
+        const j = await toJpeg(it), img = await doc.embedJpg(j.bytes);
+        let pw, ph;
+        if (size === "fit") { pw = j.w * 0.75 + m * 2; ph = j.h * 0.75 + m * 2; }
+        else {
+          [pw, ph] = SIZES[size];
+          const land = orient === "l" || (orient === "auto" && j.w > j.h);
+          if (land) [pw, ph] = [ph, pw];
+        }
+        const page = doc.addPage([pw, ph]);
+        const r = Math.min((pw - m * 2) / j.w, (ph - m * 2) / j.h), dw = j.w * r, dh = j.h * r;
+        page.drawImage(img, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+      }
+      download("imagenes.pdf", new Blob([await doc.save()], { type: "application/pdf" }));
+      toast("PDF creado");
+    } catch (e) { console.warn(e); toast("No se pudo crear el PDF"); }
+    finally { btn.disabled = false; btn.textContent = "Crear PDF"; }
+  };
+  $("#clear").onclick = () => { items.forEach(i => URL.revokeObjectURL(i.url)); items = []; render(); };
+
+  const drop = $("#drop");
+  $("#file").onchange = e => { add(e.target.files); e.target.value = ""; };
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => add(e.dataTransfer.files));
+  document.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) add(f); });
+})();
+</script>
+</body>
+</html>

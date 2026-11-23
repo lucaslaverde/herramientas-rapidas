@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conversor de unidades y divisas</title>
+<meta name="description" content="Convierte unidades de longitud, peso, temperatura, volumen, superficie, velocidad, datos y tiempo, y monedas (euro, dólar, peso mexicano, colombiano, argentino...) con el cambio del día.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .tabs{display:flex;flex-wrap:wrap;gap:6px}
+  .tabs .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .conv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+  @media (max-width:600px){.conv{grid-template-columns:minmax(0,1fr)}}
+  .result{font-size:clamp(1.6rem,5vw,2.4rem);font-weight:800;letter-spacing:-.02em;word-break:break-all}
+</style>
+</head>
+<body data-app="conversor">
+<main class="wrap">
+  <section class="hero">
+    <h1>Conversor de unidades y divisas</h1>
+    <p>Convierte medidas y monedas al instante. Las divisas se actualizan cada día.</p>
+  </section>
+  <div class="stack">
+    <div class="tabs" id="tabs"></div>
+    <div class="card stack">
+      <div class="conv">
+        <div class="field"><label for="val">Cantidad</label><input id="val" inputmode="decimal" value="1" style="font-size:1.3rem"></div>
+        <span></span><span></span>
+        <div class="field"><label for="from">De</label><select id="from"></select></div>
+        <button class="btn" id="swap" aria-label="Intercambiar">⇄</button>
+        <div class="field"><label for="to">A</label><select id="to"></select></div>
+      </div>
+      <div class="result" id="res">–</div>
+      <div class="muted small" id="info"></div>
+    </div>
+    <div class="card stack">
+      <h2 id="allT">Equivalencias</h2>
+      <table><tbody id="all"></tbody></table>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, $$, num, store, esc } = MA;
+  const U = {
+    "Longitud": { m: ["Metro", 1], km: ["Kilómetro", 1000], cm: ["Centímetro", .01], mm: ["Milímetro", .001], in: ["Pulgada", .0254], ft: ["Pie", .3048], yd: ["Yarda", .9144], mi: ["Milla", 1609.344], nmi: ["Milla náutica", 1852] },
+    "Peso": { kg: ["Kilogramo", 1], g: ["Gramo", .001], mg: ["Miligramo", 1e-6], t: ["Tonelada", 1000], lb: ["Libra", .45359237], oz: ["Onza", .028349523125] },
+    "Temperatura": { C: ["Celsius (°C)"], F: ["Fahrenheit (°F)"], K: ["Kelvin (K)"] },
+    "Volumen": { l: ["Litro", 1], ml: ["Mililitro", .001], m3: ["Metro cúbico", 1000], gal: ["Galón (EE. UU.)", 3.785411784], galuk: ["Galón (R. Unido)", 4.54609], cup: ["Taza (EE. UU.)", .2365882365], floz: ["Onza líquida (EE. UU.)", .0295735295625], tbsp: ["Cucharada", .01478676478125], tsp: ["Cucharadita", .00492892159375] },
+    "Superficie": { m2: ["Metro cuadrado", 1], km2: ["Kilómetro cuadrado", 1e6], ha: ["Hectárea", 1e4], cm2: ["Centímetro cuadrado", 1e-4], ft2: ["Pie cuadrado", .09290304], ac: ["Acre", 4046.8564224] },
+    "Velocidad": { kmh: ["km/h", 1 / 3.6], ms: ["m/s", 1], mph: ["Millas/hora", .44704], kn: ["Nudos", 1852 / 3600] },
+    "Datos": { B: ["Byte", 1], KB: ["Kilobyte (KB)", 1e3], MB: ["Megabyte (MB)", 1e6], GB: ["Gigabyte (GB)", 1e9], TB: ["Terabyte (TB)", 1e12], bit: ["Bit", .125], KiB: ["KiB", 1024], MiB: ["MiB", 1048576], GiB: ["GiB", 1073741824] },
+    "Tiempo": { s: ["Segundo", 1], min: ["Minuto", 60], h: ["Hora", 3600], d: ["Día", 86400], wk: ["Semana", 604800], mo: ["Mes (promedio)", 2629746], y: ["Año", 31556952] },
+    "Divisas": null
+  };
+  const CUR = { EUR: "Euro", USD: "Dólar estadounidense", MXN: "Peso mexicano", COP: "Peso colombiano", ARS: "Peso argentino", CLP: "Peso chileno", PEN: "Sol peruano", UYU: "Peso uruguayo", BRL: "Real brasileño", GBP: "Libra esterlina", CAD: "Dólar canadiense", CHF: "Franco suizo", JPY: "Yen japonés", CNY: "Yuan chino", DOP: "Peso dominicano", GTQ: "Quetzal", CRC: "Colón costarricense", BOB: "Boliviano", PYG: "Guaraní", VES: "Bolívar venezolano", HNL: "Lempira", NIO: "Córdoba" };
+  const DEF = { "Longitud": ["km", "mi"], "Peso": ["kg", "lb"], "Temperatura": ["C", "F"], "Volumen": ["l", "gal"], "Superficie": ["m2", "ft2"], "Velocidad": ["kmh", "mph"], "Datos": ["GB", "MB"], "Tiempo": ["h", "min"], "Divisas": ["EUR", "USD"] };
+  let cat = store.get("convCat", "Divisas"), rates = null, ratesInfo = "";
+
+  async function loadRates() {
+    const cached = store.get("rates", null);
+    if (cached && Date.now() - cached.t < 6 * 36e5) { rates = cached.r; ratesInfo = cached.d; return; }
+    try {
+      const r = await fetch("https://open.er-api.com/v6/latest/USD"); const j = await r.json();
+      if (j.result !== "success") throw 0;
+      rates = j.rates; ratesInfo = new Date(j.time_last_update_unix * 1000).toLocaleDateString("es-ES");
+      store.set("rates", { t: Date.now(), r: rates, d: ratesInfo });
+    } catch (e) { if (cached) { rates = cached.r; ratesInfo = cached.d + " (sin conexión)"; } }
+  }
+
+  const units = () => cat === "Divisas" ? Object.fromEntries(Object.keys(CUR).filter(k => !rates || rates[k]).map(k => [k, [`${k} · ${CUR[k]}`]])) : U[cat];
+  function convert(v, a, b) {
+    if (cat === "Temperatura") { const c = a === "C" ? v : a === "F" ? (v - 32) * 5 / 9 : v - 273.15; return b === "C" ? c : b === "F" ? c * 9 / 5 + 32 : c + 273.15; }
+    if (cat === "Divisas") return rates ? v / rates[a] * rates[b] : NaN;
+    return v * U[cat][a][1] / U[cat][b][1];
+  }
+  const fmt = n => !isFinite(n) ? "–" : Math.abs(n) >= 1e15 || (Math.abs(n) < 1e-6 && n !== 0) ? n.toExponential(4).replace(".", ",") : new Intl.NumberFormat("es-ES", { maximumFractionDigits: cat === "Divisas" ? 2 : 6 }).format(n);
+
+  function renderTabs() { $("#tabs").innerHTML = Object.keys(U).map(k => `<button class="btn small" data-c="${k}" aria-pressed="${k === cat}">${k}</button>`).join(""); }
+  function renderSelects() {
+    const u = units(), opts = Object.entries(u).map(([k, v]) => `<option value="${k}">${esc(v[0])}</option>`).join("");
+    $("#from").innerHTML = opts; $("#to").innerHTML = opts;
+    const [a, b] = store.get("conv:" + cat, DEF[cat]); $("#from").value = u[a] ? a : DEF[cat][0]; $("#to").value = u[b] ? b : DEF[cat][1];
+  }
+  function calc() {
+    const v = num($("#val").value), a = $("#from").value, b = $("#to").value, u = units();
+    store.set("conv:" + cat, [a, b]);
+    if (cat === "Divisas" && !rates) { $("#res").textContent = "No se pudieron cargar los tipos de cambio"; $("#all").innerHTML = ""; return; }
+    const r = convert(v, a, b);
+    const name = k => cat === "Divisas" ? k : u[k][0];
+    $("#res").textContent = `${fmt(v)} ${name(a)} = ${fmt(r)} ${name(b)}`;
+    $("#info").innerHTML = cat === "Divisas" ? `1 ${a} = ${fmt(convert(1, a, b))} ${b} · Actualizado: ${esc(ratesInfo)} · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>` : "";
+    $("#allT").textContent = `${fmt(v)} ${name(a)} equivale a`;
+    $("#all").innerHTML = Object.keys(u).filter(k => k !== a).map(k => `<tr><td>${esc(u[k][0])}</td><td class="num">${fmt(convert(v, a, k))}</td></tr>`).join("");
+  }
+  $("#tabs").onclick = async e => { const b = e.target.closest("[data-c]"); if (!b) return; cat = b.dataset.c; store.set("convCat", cat); renderTabs(); if (cat === "Divisas" && !rates) await loadRates(); renderSelects(); calc(); };
+  $("#swap").onclick = () => { const a = $("#from").value; $("#from").value = $("#to").value; $("#to").value = a; calc(); };
+  ["val", "from", "to"].forEach(id => $("#" + id).addEventListener("input", calc));
+  (async () => { renderTabs(); if (cat === "Divisas") await loadRates(); renderSelects(); calc(); })();
+})();
+</script>
+</body>
+</html>

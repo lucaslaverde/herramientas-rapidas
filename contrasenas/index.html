@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generador de contraseñas seguras</title>
+<meta name="description" content="Genera contraseñas seguras y aleatorias o frases fáciles de recordar. Comprueba la fortaleza de tu contraseña sin enviarla a ningún sitio.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .pw{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(1.1rem,3.5vw,1.6rem);word-break:break-all;background:var(--surface-2);border-radius:12px;padding:16px;min-height:64px}
+  .meter{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}.meter i{display:block;height:100%;transition:width .2s}
+  .tabs{display:flex;gap:6px}.tabs .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+</style>
+</head>
+<body data-app="contrasenas">
+<main class="wrap">
+  <section class="hero">
+    <h1>Generador de contraseñas seguras</h1>
+    <p>Contraseñas realmente aleatorias, generadas en tu dispositivo con el generador criptográfico del navegador. No se envían ni se guardan en ningún sitio.</p>
+  </section>
+  <div class="split">
+    <div class="card stack">
+      <div class="tabs" id="tabs"><button class="btn small" data-t="chars" aria-pressed="true">Contraseña</button><button class="btn small" data-t="words">Frase fácil de recordar</button></div>
+      <div id="optChars" class="stack">
+        <div><label for="len">Longitud: <span id="lv">16</span></label><input type="range" id="len" min="6" max="64" value="16"></div>
+        <label class="check"><input type="checkbox" id="up" checked> Mayúsculas (A-Z)</label>
+        <label class="check"><input type="checkbox" id="low" checked> Minúsculas (a-z)</label>
+        <label class="check"><input type="checkbox" id="dig" checked> Números (0-9)</label>
+        <label class="check"><input type="checkbox" id="sym" checked> Símbolos (!@#$…)</label>
+        <label class="check"><input type="checkbox" id="amb" checked> Evitar caracteres confusos (l, 1, O, 0)</label>
+      </div>
+      <div id="optWords" class="stack" hidden>
+        <div><label for="wn">Número de palabras: <span id="wv">5</span></label><input type="range" id="wn" min="3" max="10" value="5"></div>
+        <div><label for="sep">Separador</label><select id="sep"><option value="-">Guion (-)</option><option value=".">Punto (.)</option><option value=" ">Espacio</option><option value="_">Guion bajo (_)</option></select></div>
+        <label class="check"><input type="checkbox" id="cap" checked> Primera letra en mayúscula</label>
+        <label class="check"><input type="checkbox" id="num" checked> Añadir un número</label>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card stack">
+        <div class="pw" id="pw" aria-live="polite"></div>
+        <div class="meter"><i id="bar"></i></div>
+        <div class="row small"><span id="str" class="grow"></span><span class="muted" id="ent"></span></div>
+        <div class="row"><button class="btn primary" id="copy">Copiar</button><button class="btn" id="gen">Generar otra</button></div>
+      </div>
+      <div class="card stack">
+        <h2>Comprueba tu contraseña</h2>
+        <input id="test" type="password" placeholder="Escribe una contraseña" autocomplete="off">
+        <label class="check"><input type="checkbox" id="show"> Mostrar</label>
+        <div class="meter"><i id="tbar"></i></div>
+        <div class="small" id="tres"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, $$, toast } = MA;
+  const WORDS = "abeja abrazo aceite agua aguila ajo alas alba alegre alma almohada alto amigo ancla angel anillo antena apio arbol arena armario arroz arte asado atlas atun aula avena avion azul bahia baile balcon ballena banco bandera barco barro bastón bata baul bebida bello beso biblioteca bici bigote bizcocho blanco boca bodega bolsa bombilla bosque bota botella brazo brisa brujula buho burbuja burro caballo cabra cacao cactus cadena cafe caja calabaza calcetin caldo calle cama camino campana campo canela cangrejo canoa cantante capa cara caracol carbon carta casa castillo cebolla cebra cena cereza cesta chaleco chispa chocolate cielo cine circo ciruela ciudad clavel cobre coche cohete cojin colina collar color cometa concha conejo copa corazon cordero coral corona cortina cosecha cuadro cuchara cuento cueva cumbre dado delfin desierto diamante diente dinero disco dragon ducha duende eco eclipse edificio elefante enano escalera escoba espejo espiga estrella estufa faro feria fiesta flauta flor foca fresa fruta fuego fuente galleta gallo ganso garaje gato gigante girasol globo gorila gorra granja grillo guitarra gusano hada helado hielo higo hilo hoja hongo horno hueso huevo huerto iglesia iman isla jabon jardin jarra jirafa joya juego jugo kiwi lago lampara lana lapiz lechuga leon libro lima limon lince linterna llama llave lluvia lobo loro luna maceta madera maiz maleta mango manta manzana mapa mar marfil mariposa martillo mazapan medalla melon mesa miel mochila molino moneda montaña mora mosca motor muñeco museo musica naranja nariz nido niebla nieve nube nuez oasis oceano olivo olla ombligo oreja oro oso otoño oveja pajaro pala palmera paloma pan panda papel paraguas parque pasta pastel patata pato pavo payaso peine pelota pepino pera perla perro pez piano piedra pimienta pino pinguino pintura piña pirata pizarra planeta plata playa pluma pollo puente puerta pulpo queso rana raton rayo regalo reloj remo rey rio roble roca rosa rueda sal salsa sandia sardina selva semilla seta silla sirena sol sombra sombrero sopa taza teatro tejado telefono tigre tijera tinta tomate tortuga tren trigo trompeta tulipan uva vaca vaso vela ventana verano viento violin volcan yate yogur zanahoria zapato zorro".split(" ");
+  const SETS = { up: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", low: "abcdefghijklmnopqrstuvwxyz", dig: "0123456789", sym: "!@#$%&*?-_=+.:;" };
+  const AMB = /[lI1O0o]/g;
+  let mode = "chars";
+  const rnd = n => { const lim = Math.floor(0x100000000 / n) * n, a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
+
+  function gen() {
+    let pw, bits;
+    if (mode === "chars") {
+      const keys = ["up", "low", "dig", "sym"].filter(k => $("#" + k).checked);
+      if (!keys.length) { $("#low").checked = true; keys.push("low"); }
+      const sets = keys.map(k => $("#amb").checked ? SETS[k].replace(AMB, "") : SETS[k]);
+      const all = sets.join(""), len = +$("#len").value;
+      let arr;
+      do { arr = Array.from({ length: len }, () => all[rnd(all.length)]); }
+      while (len >= sets.length && !sets.every(s => arr.some(c => s.includes(c)))); // al menos uno de cada tipo
+      pw = arr.join(""); bits = len * Math.log2(all.length);
+    } else {
+      const n = +$("#wn").value;
+      let w = Array.from({ length: n }, () => WORDS[rnd(WORDS.length)]);
+      if ($("#cap").checked) w = w.map(x => x[0].toUpperCase() + x.slice(1));
+      bits = n * Math.log2(WORDS.length);
+      if ($("#num").checked) { w[rnd(n)] += rnd(100); bits += Math.log2(100) + Math.log2(n); }
+      pw = w.join($("#sep").value);
+    }
+    $("#pw").textContent = pw;
+    show(bits, "#bar", "#str"); $("#ent").textContent = Math.round(bits) + " bits";
+  }
+
+  function crack(bits) {
+    const s = Math.pow(2, bits) / 2 / 1e10; // 10 mil millones de intentos por segundo
+    if (s < 1) return "al instante"; if (s < 60) return Math.round(s) + " segundos"; if (s < 3600) return Math.round(s / 60) + " minutos";
+    if (s < 86400) return Math.round(s / 3600) + " horas"; if (s < 31557600) return Math.round(s / 86400) + " días";
+    const y = s / 31557600; return y < 1e6 ? Math.round(y).toLocaleString("es-ES") + " años" : y < 1e12 ? Math.round(y / 1e6).toLocaleString("es-ES") + " millones de años" : "billones de años o más";
+  }
+  function show(bits, bar, label) {
+    const lvl = bits < 40 ? 0 : bits < 60 ? 1 : bits < 80 ? 2 : 3;
+    const [txt, col] = [["Muy débil", "var(--danger)"], ["Débil", "var(--warn)"], ["Fuerte", "var(--ok)"], ["Muy fuerte", "var(--ok)"]][lvl];
+    $(bar).style.width = Math.min(100, bits / 100 * 100) + "%"; $(bar).style.background = col;
+    $(label).innerHTML = `<b style="color:${col}">${txt}</b> · se tardaría ${crack(bits)} en adivinarla por fuerza bruta`;
+  }
+
+  const COMMON = ["123456", "password", "contraseña", "qwerty", "111111", "abc123", "123456789", "12345678", "iloveyou", "admin", "tequiero", "000000", "1234", "12345", "123123", "654321", "superman", "futbol", "barcelona", "realmadrid"];
+  function test() {
+    const p = $("#test").value;
+    if (!p) { $("#tres").textContent = ""; $("#tbar").style.width = 0; return; }
+    let pool = 0; if (/[a-z]/.test(p)) pool += 26; if (/[A-Z]/.test(p)) pool += 26; if (/\d/.test(p)) pool += 10; if (/[^a-zA-Z0-9]/.test(p)) pool += 33;
+    let bits = p.length * Math.log2(Math.max(pool, 2)); const tips = [];
+    if (COMMON.some(c => p.toLowerCase().includes(c))) { bits = Math.min(bits, 10); tips.push("Contiene una contraseña muy común."); }
+    if (/(.)\1{2,}/.test(p)) { bits *= .8; tips.push("Evita repetir el mismo carácter."); }
+    if (/(19|20)\d\d/.test(p)) { bits *= .85; tips.push("Los años (como fechas de nacimiento) son fáciles de adivinar."); }
+    if (p.length < 12) tips.push("Usa al menos 12 caracteres.");
+    if (pool < 60 && p.length < 16) tips.push("Mezcla mayúsculas, minúsculas, números y símbolos.");
+    show(bits, "#tbar", "#tres");
+    if (tips.length) $("#tres").innerHTML += "<br>" + tips.join(" ");
+  }
+
+  $("#tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; mode = b.dataset.t; $$("#tabs .btn").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#optChars").hidden = mode !== "chars"; $("#optWords").hidden = mode === "chars"; gen(); };
+  $("#len").oninput = () => { $("#lv").textContent = $("#len").value; gen(); };
+  $("#wn").oninput = () => { $("#wv").textContent = $("#wn").value; gen(); };
+  ["up", "low", "dig", "sym", "amb", "sep", "cap", "num"].forEach(id => $("#" + id).addEventListener("change", gen));
+  $("#gen").onclick = gen;
+  $("#copy").onclick = () => navigator.clipboard.writeText($("#pw").textContent).then(() => toast("Contraseña copiada"), () => toast("No se pudo copiar"));
+  $("#test").oninput = test;
+  $("#show").onchange = () => $("#test").type = $("#show").checked ? "text" : "password";
+  gen();
+})();
+</script>
+</body>
+</html>

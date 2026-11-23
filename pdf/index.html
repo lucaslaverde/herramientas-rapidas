@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unir PDF gratis, dividir y rotar páginas</title>
+<meta name="description" content="Une varios PDF en uno, separa o extrae páginas, rótalas, reordénalas y elimínalas. Gratis y privado: tus archivos no se suben a ningún servidor.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+  .pg{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:grab;user-select:none}
+  .pg.dragging{opacity:.4}.pg.over{outline:2px solid var(--accent)}
+  .pg .th{aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:6px;overflow:hidden}
+  .pg .th img{max-width:100%;max-height:100%;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .pg .lbl{font-size:.75rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .pg .tools{display:flex;justify-content:space-between}
+  .pg .tools button{border:0;background:transparent;color:var(--text);cursor:pointer;font-size:15px;padding:2px 6px;border-radius:6px}
+  .pg .tools button:hover{background:var(--surface)}
+  .files{display:flex;flex-wrap:wrap;gap:6px}
+  .files span{background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:.85rem;font-weight:600}
+</style>
+</head>
+<body data-app="pdf">
+<main class="wrap">
+  <section class="hero">
+    <h1>Unir y dividir PDF</h1>
+    <p>Junta varios PDF en uno, extrae las páginas que necesitas, gíralas o cambia su orden. <strong>Privado:</strong> los archivos se procesan en tu dispositivo y no se suben a ningún sitio.</p>
+  </section>
+  <div class="stack">
+    <label class="dropzone" id="drop">
+      <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+      <div class="big">Suelta aquí tus PDF</div>
+      <div class="muted">o haz clic para elegirlos · puedes añadir más después</div>
+    </label>
+    <div class="card stack" id="work" hidden>
+      <div class="row"><div class="files grow" id="files"></div><span class="muted small" id="count"></span></div>
+      <p class="muted small" style="margin:0">Arrastra las páginas para cambiar el orden. ⟳ gira · ✕ elimina.</p>
+      <div class="pages" id="pages"></div>
+      <div class="row">
+        <button class="btn primary" id="save">Descargar PDF</button>
+        <div class="row"><input id="range" placeholder="Ej: 1-3, 5" style="width:140px" aria-label="Páginas a extraer"><button class="btn" id="extract">Extraer páginas</button></div>
+        <button class="btn" id="split">Separar cada página (ZIP) <span class="pro-tag">PRO</span></button>
+        <span class="grow"></span>
+        <button class="btn ghost danger" id="clear">Empezar de nuevo</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script src="../shared/vendor/pdf.min.js"></script>
+<script src="../shared/vendor/pdf-lib.min.js"></script>
+<script src="../shared/vendor/jszip.min.js"></script>
+<script>
+(() => {
+  const { $, esc, toast, download, isPro, requirePro, openPro } = MA;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "../shared/vendor/pdf.worker.min.js";
+  const FREE_FILES = 3;
+  let files = [], pages = [], fid = 0, busy = false;
+
+  async function addFiles(list) {
+    let pdfs = [...list].filter(f => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+    if (!pdfs.length) return toast("Elige archivos PDF");
+    if (!isPro() && files.length + pdfs.length > FREE_FILES) {
+      pdfs = pdfs.slice(0, Math.max(0, FREE_FILES - files.length));
+      toast(`Versión gratis: hasta ${FREE_FILES} PDF a la vez`);
+      setTimeout(() => openPro("Unir más de 3 PDF"), 600);
+      if (!pdfs.length) return;
+    }
+    $("#work").hidden = false;
+    for (const f of pdfs) {
+      const bytes = await f.arrayBuffer();
+      let doc;
+      try { doc = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise; }
+      catch (e) { toast(e.name === "PasswordException" ? `${f.name} tiene contraseña` : `No se pudo abrir ${f.name}`); continue; }
+      const file = { id: ++fid, name: f.name, bytes, doc };
+      files.push(file);
+      const start = pages.length;
+      for (let i = 0; i < doc.numPages; i++) pages.push({ f: file.id, i, rot: 0, key: file.id + "-" + i, thumb: "" });
+      render();
+      for (let i = 0; i < doc.numPages; i++) {
+        const p = pages.find(x => x.key === file.id + "-" + i);
+        if (p) { p.thumb = await thumb(doc, i + 1); const img = document.querySelector(`[data-key="${p.key}"] img`); if (img) img.src = p.thumb; }
+      }
+    }
+  }
+
+  async function thumb(doc, n) {
+    const page = await doc.getPage(n);
+    const vp0 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 220 / Math.max(vp0.width, vp0.height) });
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    return c.toDataURL("image/jpeg", 0.7);
+  }
+
+  function render() {
+    $("#files").innerHTML = files.map(f => `<span>${esc(f.name)}</span>`).join("");
+    $("#count").textContent = `${pages.length} página${pages.length === 1 ? "" : "s"}`;
+    $("#pages").innerHTML = pages.map((p, idx) => {
+      const f = files.find(x => x.id === p.f);
+      return `<div class="pg" draggable="true" data-key="${p.key}" data-idx="${idx}">
+        <div class="th"><img alt="" src="${p.thumb || "data:image/gif;base64,R0lGODlhAQABAAAAACw="}" style="transform:rotate(${p.rot}deg)"></div>
+        <div class="lbl">${idx + 1} · ${esc(f ? f.name : "")} p.${p.i + 1}</div>
+        <div class="tools"><button data-a="left" aria-label="Mover antes">←</button><button data-a="rot" aria-label="Girar">⟳</button><button data-a="del" aria-label="Eliminar">✕</button><button data-a="right" aria-label="Mover después">→</button></div>
+      </div>`;
+    }).join("");
+    if (!pages.length) { $("#work").hidden = true; files = []; }
+  }
+
+  $("#pages").addEventListener("click", e => {
+    const b = e.target.closest("button[data-a]"); if (!b) return;
+    const idx = +b.closest(".pg").dataset.idx, a = b.dataset.a;
+    if (a === "rot") { pages[idx].rot = (pages[idx].rot + 90) % 360; b.closest(".pg").querySelector("img").style.transform = `rotate(${pages[idx].rot}deg)`; return; }
+    if (a === "del") pages.splice(idx, 1);
+    if (a === "left" && idx > 0) [pages[idx - 1], pages[idx]] = [pages[idx], pages[idx - 1]];
+    if (a === "right" && idx < pages.length - 1) [pages[idx + 1], pages[idx]] = [pages[idx], pages[idx + 1]];
+    render();
+  });
+
+  // arrastrar para reordenar
+  let dragIdx = null;
+  $("#pages").addEventListener("dragstart", e => { const p = e.target.closest(".pg"); if (!p) return; dragIdx = +p.dataset.idx; p.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+  $("#pages").addEventListener("dragover", e => { const p = e.target.closest(".pg"); if (p && dragIdx !== null) { e.preventDefault(); document.querySelectorAll(".pg.over").forEach(x => x.classList.remove("over")); p.classList.add("over"); } });
+  $("#pages").addEventListener("drop", e => {
+    const p = e.target.closest(".pg"); if (!p || dragIdx === null) return; e.preventDefault();
+    const to = +p.dataset.idx; const [m] = pages.splice(dragIdx, 1); pages.splice(to, 0, m); dragIdx = null; render();
+  });
+  $("#pages").addEventListener("dragend", () => { dragIdx = null; document.querySelectorAll(".pg.dragging,.pg.over").forEach(x => x.classList.remove("dragging", "over")); });
+
+  async function build(list) {
+    const { PDFDocument, degrees } = PDFLib;
+    const out = await PDFDocument.create(), cache = {};
+    for (const p of list) {
+      if (!cache[p.f]) cache[p.f] = await PDFDocument.load(files.find(x => x.id === p.f).bytes, { ignoreEncryption: true });
+      const [pg] = await out.copyPages(cache[p.f], [p.i]);
+      if (p.rot) pg.setRotation(degrees((pg.getRotation().angle + p.rot) % 360));
+      out.addPage(pg);
+    }
+    return out.save();
+  }
+
+  async function run(label, fn) {
+    if (busy) return; busy = true;
+    const b = document.activeElement; const old = b && b.innerHTML; if (b && b.tagName === "BUTTON") { b.disabled = true; b.textContent = "Procesando…"; }
+    try { await fn(); } catch (e) { console.warn(e); toast("No se pudo procesar este PDF"); }
+    finally { busy = false; if (b && b.tagName === "BUTTON") { b.disabled = false; b.innerHTML = old; } }
+  }
+
+  function parseRange(s, max) {
+    const out = [];
+    for (const part of s.split(/[,;\s]+/).filter(Boolean)) {
+      const m = part.match(/^(\d+)(?:-(\d+))?$/); if (!m) return null;
+      let a = +m[1], b = m[2] ? +m[2] : a; if (a > b) [a, b] = [b, a];
+      for (let i = a; i <= b; i++) if (i >= 1 && i <= max) out.push(i - 1);
+    }
+    return out.length ? out : null;
+  }
+
+  const baseName = () => (files.length === 1 ? files[0].name.replace(/\.pdf$/i, "") : "unido");
+  $("#save").onclick = () => run("save", async () => { if (!pages.length) return; download(baseName() + ".pdf", new Blob([await build(pages)], { type: "application/pdf" })); toast("PDF listo"); });
+  $("#extract").onclick = () => run("extract", async () => {
+    const idx = parseRange($("#range").value, pages.length);
+    if (!idx) return toast("Escribe páginas válidas, por ejemplo 1-3, 5");
+    download(baseName() + "-paginas.pdf", new Blob([await build(idx.map(i => pages[i]))], { type: "application/pdf" }));
+  });
+  $("#split").onclick = () => { if (!requirePro("Separar cada página en un PDF distinto")) return; run("split", async () => {
+    const zip = new JSZip();
+    for (let i = 0; i < pages.length; i++) zip.file(`${baseName()}-pagina-${String(i + 1).padStart(3, "0")}.pdf`, await build([pages[i]]));
+    download(baseName() + "-paginas.zip", await zip.generateAsync({ type: "blob" }));
+  }); };
+  $("#clear").onclick = () => { files.forEach(f => f.doc.destroy && f.doc.destroy()); files = []; pages = []; render(); };
+
+  const drop = $("#drop");
+  $("#file").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+})();
+</script>
+</body>
+</html>

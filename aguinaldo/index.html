@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de aguinaldo 2026 México</title>
+<meta name="description" content="Calcula tu aguinaldo 2026 en México: completo o proporcional, parte exenta (30 UMA), ISR retenido y cantidad neta. Según la Ley Federal del Trabajo y la tabla ISR 2026.">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body data-app="aguinaldo">
+<main class="wrap">
+  <section class="hero">
+    <h1>Calculadora de aguinaldo 2026 (México)</h1>
+    <p>Tu patrón debe pagarte el aguinaldo <strong>antes del 20 de diciembre</strong>: como mínimo 15 días de salario. Calcula cuánto te toca y cuánto recibirás después del ISR.</p>
+  </section>
+  <div class="split">
+    <form class="card stack" id="f" onsubmit="return false">
+      <div class="grid cols-2">
+        <div class="field"><label>Salario mensual bruto ($)</label><input name="monthly" inputmode="decimal" value="15000"></div>
+        <div class="field"><label>Días de aguinaldo</label><input name="days" inputmode="numeric" value="15"></div>
+      </div>
+      <div><label>¿Trabajaste todo el año?</label><select name="full"><option value="1">Sí, todo el año</option><option value="0">No, entré o salí durante el año</option></select></div>
+      <div class="grid cols-2" id="partial" hidden>
+        <div class="field"><label>Fecha de ingreso</label><input type="date" name="start"></div>
+        <div class="field"><label>Fecha de salida (o 31 dic)</label><input type="date" name="end"></div>
+      </div>
+      <label class="check"><input type="checkbox" name="isr" checked> Calcular ISR</label>
+    </form>
+    <div class="stack">
+      <div class="grid cols-3">
+        <div class="stat"><div class="label">Aguinaldo bruto</div><div class="value" id="v1">–</div></div>
+        <div class="stat"><div class="label">ISR</div><div class="value" id="v2">–</div></div>
+        <div class="stat"><div class="label">Recibes</div><div class="value ok" id="v3">–</div></div>
+      </div>
+      <div class="card stack">
+        <h2>Desglose</h2>
+        <table><tbody id="bd"></tbody></table>
+      </div>
+      <div class="card small muted stack">
+        <strong style="color:var(--text)">Cómo lo calculamos</strong>
+        <div><b>Aguinaldo</b> (art. 87 LFT): salario diario (mensual ÷ 30) × días de aguinaldo × días trabajados ÷ 365.</div>
+        <div><b>Exento</b>: hasta 30 UMA (UMA 2026 = $117.31 diarios, es decir, $3,519.30). <b>ISR</b>: el ISR del mes con el aguinaldo gravado, menos el ISR del sueldo mensual, con la tarifa mensual de 2026 (art. 96 LISR, Anexo 8 RMF). No incluye el subsidio para el empleo. Tu patrón puede usar otro método permitido (art. 174 RLISR) y el resultado variar un poco.</div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, num } = MA;
+  const f = $("#f");
+  const mxn = n => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n || 0);
+  const UMA = 117.31, EXEMPT = 30 * UMA;
+  const ISR = [[0.01, 0, .0192], [844.60, 16.22, .064], [7168.52, 420.95, .1088], [12598.03, 1011.68, .16], [14644.65, 1339.14, .1792], [17533.65, 1856.84, .2136], [35362.84, 5665.16, .2352], [55736.69, 10457.09, .30], [106410.51, 25659.23, .32], [141880.67, 37009.69, .34], [425642.00, 133488.54, .35]];
+  const isr = b => { if (b <= 0) return 0; for (let i = ISR.length - 1; i >= 0; i--) if (b >= ISR[i][0]) return ISR[i][1] + (b - ISR[i][0]) * ISR[i][2]; return 0; };
+  const y = new Date().getFullYear();
+  f.start.value = `${y}-03-01`; f.end.value = `${y}-12-31`;
+  const D = s => { const [a, b, c] = s.split("-").map(Number); return new Date(a, b - 1, c); };
+
+  function calc() {
+    $("#partial").hidden = f.full.value === "1";
+    const monthly = num(f.monthly.value), daily = monthly / 30, dAg = num(f.days.value);
+    let worked = 365;
+    if (f.full.value === "0" && f.start.value && f.end.value) worked = Math.max(0, Math.min(365, Math.round((D(f.end.value) - D(f.start.value)) / 864e5) + 1));
+    const gross = daily * dAg * worked / 365;
+    const exempt = Math.min(gross, EXEMPT), taxed = gross - exempt;
+    const tax = f.isr.checked ? Math.max(0, isr(monthly + taxed) - isr(monthly)) : 0;
+    $("#v1").textContent = mxn(gross); $("#v2").textContent = mxn(tax); $("#v3").textContent = mxn(gross - tax);
+    $("#bd").innerHTML = [
+      ["Salario diario", daily], ["Días trabajados en el año", null, worked],
+      ["Aguinaldo bruto", gross], ["Parte exenta (hasta 30 UMA)", exempt], ["Parte gravada", taxed], ["ISR retenido", -tax]
+    ].map(([l, v, t]) => `<tr><td>${l}</td><td class="num">${t ?? mxn(v)}</td></tr>`).join("") +
+      `<tr><td><b>Aguinaldo neto</b></td><td class="num"><b class="ok">${mxn(gross - tax)}</b></td></tr>`;
+  }
+  f.addEventListener("input", calc);
+  calc();
+})();
+</script>
+</body>
+</html>

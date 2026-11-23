@@ -2,17 +2,28 @@
 (function () {
   const C = window.MA_CONFIG || {};
 
+  const CATS = ["PDF e imágenes", "Calculadoras laborales", "Negocio y finanzas", "Utilidades"];
   const APPS = [
-    { slug: "facturas",    ico: "🧾", name: "Generador de facturas",       desc: "Crea facturas profesionales en PDF en 1 minuto. Con IVA, IRPF y tu logo." },
-    { slug: "qr",          ico: "▦",  name: "Generador de códigos QR",     desc: "QR para webs, WiFi, WhatsApp o vCard. Con colores, logo y descarga en PNG o SVG." },
-    { slug: "imagenes",    ico: "🖼", name: "Compresor de imágenes",       desc: "Reduce el peso, cambia el tamaño y pasa a WebP/JPG sin subir nada a internet." },
-    { slug: "firma-email", ico: "✉",  name: "Firma de email",              desc: "Firmas profesionales para Gmail y Outlook. Copiar y pegar." },
-    { slug: "prestamos",   ico: "🏦", name: "Calculadora de préstamos",    desc: "Cuota mensual, intereses totales y tabla de amortización de hipotecas y préstamos." },
-    { slug: "cv",          ico: "📄", name: "Creador de CV",               desc: "Currículum limpio y listo para imprimir o guardar en PDF." },
-    { slug: "texto",       ico: "🔤", name: "Contador de palabras y SEO",  desc: "Palabras, caracteres, tiempo de lectura, densidad de palabras clave y vista previa en Google." },
-    { slug: "gastos",      ico: "💸", name: "Dividir gastos",              desc: "Reparte los gastos de un viaje o piso y calcula quién paga a quién con el mínimo de pagos." },
-    { slug: "margenes",    ico: "📈", name: "Calculadora de margen",       desc: "Precio de venta, margen, IVA y comisiones de Amazon, Etsy, Shopify o Mercado Libre." },
-    { slug: "horas",       ico: "⏱", name: "Registro de horas",           desc: "Cronómetro por proyecto, horas facturables e importe a cobrar. Exporta a CSV." }
+    { cat: 0, slug: "pdf",          ico: "📑", name: "Unir y dividir PDF",          desc: "Une varios PDF, separa páginas, rota, reordena y elimina. Sin subir tus archivos." },
+    { cat: 0, slug: "imagen-a-pdf", ico: "🗂", name: "Imagen a PDF",                desc: "Convierte fotos JPG o PNG en un único PDF. Ideal para escanear documentos con el móvil." },
+    { cat: 0, slug: "imagenes",     ico: "🖼", name: "Compresor de imágenes",       desc: "Reduce el peso, cambia el tamaño y pasa a WebP/JPG sin subir nada a internet." },
+    { cat: 0, slug: "qr",           ico: "▦",  name: "Generador de códigos QR",     desc: "QR para webs, WiFi, WhatsApp o vCard. Con colores, logo y descarga en PNG o SVG." },
+    { cat: 1, slug: "sueldo-neto",  ico: "💶", name: "Sueldo neto España 2026",     desc: "Pasa tu salario de bruto a neto: retención de IRPF y Seguridad Social, en 12 o 14 pagas." },
+    { cat: 1, slug: "finiquito",    ico: "📋", name: "Finiquito e indemnización",   desc: "Calcula tu finiquito y la indemnización por despido en España: vacaciones, pagas extra y días." },
+    { cat: 1, slug: "aguinaldo",    ico: "🎁", name: "Aguinaldo México 2026",       desc: "Aguinaldo completo o proporcional, parte exenta, ISR y lo que recibes neto." },
+    { cat: 1, slug: "liquidacion-colombia", ico: "💼", name: "Liquidación Colombia 2026", desc: "Cesantías, intereses, prima, vacaciones e indemnización con el salario mínimo 2026." },
+    { cat: 2, slug: "facturas",     ico: "🧾", name: "Generador de facturas",       desc: "Crea facturas profesionales en PDF en 1 minuto. Con IVA, IRPF y tu logo." },
+    { cat: 2, slug: "iva",          ico: "🧮", name: "Calculadora de IVA",          desc: "Añade o quita el IVA de un precio. España, México, Colombia, Argentina, Chile y más." },
+    { cat: 2, slug: "margenes",     ico: "📈", name: "Calculadora de margen",       desc: "Precio de venta, margen, IVA y comisiones de Amazon, Etsy, Shopify o Mercado Libre." },
+    { cat: 2, slug: "prestamos",    ico: "🏦", name: "Calculadora de préstamos",    desc: "Cuota mensual, intereses totales y tabla de amortización de hipotecas y préstamos." },
+    { cat: 2, slug: "horas",        ico: "⏱", name: "Registro de horas",           desc: "Cronómetro por proyecto, horas facturables e importe a cobrar. Exporta a CSV." },
+    { cat: 2, slug: "gastos",       ico: "💸", name: "Dividir gastos",              desc: "Reparte los gastos de un viaje o piso y calcula quién paga a quién con el mínimo de pagos." },
+    { cat: 3, slug: "cv",           ico: "📄", name: "Creador de CV",               desc: "Currículum limpio y listo para imprimir o guardar en PDF." },
+    { cat: 3, slug: "firma-email",  ico: "✉",  name: "Firma de email",              desc: "Firmas profesionales para Gmail y Outlook. Copiar y pegar." },
+    { cat: 3, slug: "texto",        ico: "🔤", name: "Contador de palabras y SEO",  desc: "Palabras, caracteres, tiempo de lectura, densidad de palabras clave y vista previa en Google." },
+    { cat: 3, slug: "conversor",    ico: "⇄",  name: "Conversor de unidades y divisas", desc: "Longitud, peso, temperatura, volumen, velocidad y monedas con el cambio del día." },
+    { cat: 3, slug: "dias",         ico: "📅", name: "Calculadora de días",         desc: "Días entre dos fechas, días hábiles y sumar o restar días a una fecha." },
+    { cat: 3, slug: "contrasenas",  ico: "🔐", name: "Generador de contraseñas",    desc: "Contraseñas seguras y frases fáciles de recordar. Comprueba lo fuerte que es la tuya." }
   ];
 
   // ---------- almacenamiento seguro ----------
@@ -85,12 +96,12 @@
         <div class="card stack">
           <h2>Desbloquea la versión Pro <span class="pro-tag">PRO</span></h2>
           ${feature ? `<p><strong>${esc(feature)}</strong> es una función Pro.</p>` : ""}
-          <p class="muted">Un solo pago de <strong>${esc(C.proPrice)}</strong> desbloquea las funciones Pro en <strong>las 10 herramientas</strong>, para siempre:</p>
+          <p class="muted">Un solo pago de <strong>${esc(C.proPrice)}</strong> desbloquea las funciones Pro en <strong>todas las herramientas</strong>, para siempre:</p>
           <ul>
             <li>Sin marca de agua en facturas, CV y firmas</li>
             <li>Exportar a CSV, SVG y ZIP</li>
             <li>Logo en facturas y códigos QR</li>
-            <li>Procesar imágenes sin límite</li>
+            <li>PDF e imágenes sin límite de archivos</li>
           </ul>
           <div class="row">${buy}</div>
           <div>
@@ -178,7 +189,7 @@
     }
   }
 
-  window.MA = { APPS, store, $, $$, el, esc, toast, download, toCSV, money, num, isoDate, isPro, requirePro, openPro, activate, config: C };
+  window.MA = { APPS, CATS, store, $, $$, el, esc, toast, download, toCSV, money, num, isoDate, isPro, requirePro, openPro, activate, config: C };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { mount(); urlActivate(); });
   else { mount(); urlActivate(); }

@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://tu-dominio.com/</loc></url>
-  <url><loc>https://tu-dominio.com/facturas/</loc></url>
-  <url><loc>https://tu-dominio.com/qr/</loc></url>
-  <url><loc>https://tu-dominio.com/imagenes/</loc></url>
-  <url><loc>https://tu-dominio.com/firma-email/</loc></url>
-  <url><loc>https://tu-dominio.com/prestamos/</loc></url>
+  <url><loc>https://tu-dominio.com/aguinaldo/</loc></url>
+  <url><loc>https://tu-dominio.com/contrasenas/</loc></url>
+  <url><loc>https://tu-dominio.com/conversor/</loc></url>
   <url><loc>https://tu-dominio.com/cv/</loc></url>
-  <url><loc>https://tu-dominio.com/texto/</loc></url>
+  <url><loc>https://tu-dominio.com/dias/</loc></url>
+  <url><loc>https://tu-dominio.com/facturas/</loc></url>
+  <url><loc>https://tu-dominio.com/finiquito/</loc></url>
+  <url><loc>https://tu-dominio.com/firma-email/</loc></url>
   <url><loc>https://tu-dominio.com/gastos/</loc></url>
-  <url><loc>https://tu-dominio.com/margenes/</loc></url>
   <url><loc>https://tu-dominio.com/horas/</loc></url>
+  <url><loc>https://tu-dominio.com/imagen-a-pdf/</loc></url>
+  <url><loc>https://tu-dominio.com/imagenes/</loc></url>
+  <url><loc>https://tu-dominio.com/iva/</loc></url>
+  <url><loc>https://tu-dominio.com/liquidacion-colombia/</loc></url>
+  <url><loc>https://tu-dominio.com/margenes/</loc></url>
+  <url><loc>https://tu-dominio.com/pdf/</loc></url>
+  <url><loc>https://tu-dominio.com/prestamos/</loc></url>
+  <url><loc>https://tu-dominio.com/qr/</loc></url>
+  <url><loc>https://tu-dominio.com/sueldo-neto/</loc></url>
+  <url><loc>https://tu-dominio.com/texto/</loc></url>
 </urlset>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de IVA: añadir o quitar IVA</title>
+<meta name="description" content="Calcula el IVA de un precio al instante: añadir IVA o quitar IVA (sacar la base). España 21 %, 10 % y 4 %, México 16 %, Colombia 19 %, Argentina 21 %, Chile 19 %, Perú 18 % y más países.">
+<link rel="stylesheet" href="../shared/style.css">
+<style>.seg{display:flex;gap:6px;flex-wrap:wrap}.seg .btn{flex:1 1 140px;white-space:normal}.seg .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.rates{display:flex;gap:6px;flex-wrap:wrap}.rates .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}</style>
+</head>
+<body data-app="iva">
+<main class="wrap">
+  <section class="hero">
+    <h1>Calculadora de IVA</h1>
+    <p>Añade el IVA a un precio o quítaselo para saber la base imponible. Elige tu país y el tipo de IVA.</p>
+  </section>
+  <div class="split">
+    <form class="card stack" id="f" onsubmit="return false">
+      <div class="seg" id="mode"><button class="btn" data-m="add" aria-pressed="true">Añadir IVA (tengo el precio sin IVA)</button><button class="btn" data-m="remove">Quitar IVA (tengo el precio con IVA)</button></div>
+      <div><label for="amount" id="la">Precio sin IVA</label><input id="amount" inputmode="decimal" value="100" style="font-size:1.4rem"></div>
+      <div><label for="country">País</label><select id="country"></select></div>
+      <div><label>Tipo de impuesto</label><div class="rates" id="rates"></div></div>
+      <div><label for="custom">Otro porcentaje (%)</label><input id="custom" inputmode="decimal" placeholder="Ej: 7"></div>
+    </form>
+    <div class="stack">
+      <div class="grid cols-3">
+        <div class="stat"><div class="label">Base imponible</div><div class="value" id="vb">–</div></div>
+        <div class="stat"><div class="label" id="lt">IVA</div><div class="value" id="vi">–</div></div>
+        <div class="stat"><div class="label">Total con IVA</div><div class="value ok" id="vt">–</div></div>
+      </div>
+      <div class="card stack">
+        <div class="row"><h2 class="grow" style="margin:0">Historial</h2><button class="btn small ghost danger" id="clr">Borrar</button></div>
+        <table><thead><tr><th>Base</th><th class="num">Impuesto</th><th class="num">Total</th></tr></thead><tbody id="hist"></tbody></table>
+        <button class="btn small" id="keep">Guardar este cálculo</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, $$, num, store, esc } = MA;
+  const C = {
+    ES: ["España", "EUR", "IVA", [[21, "General"], [10, "Reducido"], [4, "Superreducido"]]],
+    MX: ["México", "MXN", "IVA", [[16, "General"], [8, "Frontera"], [0, "Tasa 0"]]],
+    CO: ["Colombia", "COP", "IVA", [[19, "General"], [5, "Reducido"]]],
+    AR: ["Argentina", "ARS", "IVA", [[21, "General"], [10.5, "Reducido"], [27, "Servicios"]]],
+    CL: ["Chile", "CLP", "IVA", [[19, "General"]]],
+    PE: ["Perú", "PEN", "IGV", [[18, "General"]]],
+    EC: ["Ecuador", "USD", "IVA", [[15, "General"], [0, "Tarifa 0"]]],
+    UY: ["Uruguay", "UYU", "IVA", [[22, "Básica"], [10, "Mínima"]]],
+    VE: ["Venezuela", "VES", "IVA", [[16, "General"], [8, "Reducido"]]],
+    GT: ["Guatemala", "GTQ", "IVA", [[12, "General"]]],
+    CR: ["Costa Rica", "CRC", "IVA", [[13, "General"], [4, "Reducido"], [2, "Reducido"], [1, "Reducido"]]],
+    DO: ["Rep. Dominicana", "DOP", "ITBIS", [[18, "General"], [16, "Reducido"]]],
+    PA: ["Panamá", "USD", "ITBMS", [[7, "General"], [10, "Licores"], [15, "Tabaco"]]],
+    SV: ["El Salvador", "USD", "IVA", [[13, "General"]]],
+    HN: ["Honduras", "HNL", "ISV", [[15, "General"], [18, "Especial"]]],
+    NI: ["Nicaragua", "NIO", "IVA", [[15, "General"]]],
+    BO: ["Bolivia", "BOB", "IVA", [[13, "General"]]],
+    PY: ["Paraguay", "PYG", "IVA", [[10, "General"], [5, "Reducido"]]],
+    PT: ["Portugal", "EUR", "IVA", [[23, "Normal"], [13, "Intermedio"], [6, "Reducido"]]],
+    US: ["Otro / sin país", "USD", "Impuesto", [[10, "10 %"], [5, "5 %"]]]
+  };
+  let mode = "add", rate = 21;
+  const hist = store.get("ivaHist", []);
+  const country = () => C[$("#country").value];
+  const money = n => { const cur = country()[1]; try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: cur, maximumFractionDigits: cur === "CLP" || cur === "PYG" ? 0 : 2 }).format(n); } catch (e) { return n.toFixed(2); } };
+
+  $("#country").innerHTML = Object.entries(C).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join("");
+  $("#country").value = store.get("ivaCountry", (navigator.language || "").includes("MX") ? "MX" : (navigator.language || "").includes("CO") ? "CO" : "ES");
+
+  function renderRates() {
+    const [, , tax, rs] = country();
+    if (!rs.some(r => r[0] === rate)) rate = rs[0][0];
+    $("#rates").innerHTML = rs.map(([r, n]) => `<button class="btn small" data-r="${r}" aria-pressed="${r === rate && !$("#custom").value}">${String(r).replace(".", ",")} % · ${n}</button>`).join("");
+    $("#lt").textContent = tax;
+  }
+  function calc() {
+    const a = num($("#amount").value), r = $("#custom").value ? num($("#custom").value) : rate;
+    const base = mode === "add" ? a : a / (1 + r / 100), tax = base * r / 100, total = base + tax;
+    $("#la").textContent = mode === "add" ? "Precio sin IVA" : "Precio con IVA incluido";
+    $("#vb").textContent = money(base); $("#vi").textContent = money(tax); $("#vt").textContent = money(total);
+    $("#lt").textContent = `${country()[2]} (${String(r).replace(".", ",")} %)`;
+    return { base, tax, total, cur: country()[1] };
+  }
+  function renderHist() {
+    $("#hist").innerHTML = hist.map(h => `<tr><td>${esc(h.b)}</td><td class="num">${esc(h.t)}</td><td class="num">${esc(h.s)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">Sin cálculos guardados</td></tr>`;
+    store.set("ivaHist", hist);
+  }
+  $("#mode").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; mode = b.dataset.m; $$("#mode .btn").forEach(x => x.setAttribute("aria-pressed", x === b)); calc(); };
+  $("#rates").onclick = e => { const b = e.target.closest("[data-r]"); if (!b) return; rate = +b.dataset.r; $("#custom").value = ""; renderRates(); calc(); };
+  $("#country").onchange = () => { store.set("ivaCountry", $("#country").value); renderRates(); calc(); };
+  $("#custom").oninput = () => { renderRates(); calc(); };
+  $("#amount").oninput = calc;
+  $("#keep").onclick = () => { const r = calc(); hist.unshift({ b: money(r.base), t: money(r.tax), s: money(r.total) }); hist.splice(20); renderHist(); };
+  $("#clr").onclick = () => { hist.length = 0; renderHist(); };
+  renderRates(); calc(); renderHist();
+})();
+</script>
+</body>
+</html>

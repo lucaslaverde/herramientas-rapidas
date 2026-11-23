@@ -1,4 +1,4 @@
-# Micro Apps — 10 herramientas online que generan ingresos
+# Micro Apps — 20 herramientas online que generan ingresos
 
 Sitio estático (HTML + JS, sin servidor ni base de datos). Alojarlo es **gratis** (Vercel, Netlify o Cloudflare Pages)
 y todo se procesa en el navegador del usuario, así que no hay costes por usuario.
@@ -15,10 +15,23 @@ y todo se procesa en el navegador del usuario, así que no hay costes por usuari
 | 8 | Dividir gastos | `gastos/` | "dividir gastos viaje", "quién debe a quién" | CSV |
 | 9 | Calculadora de margen | `margenes/` | "calcular precio de venta", "margen de beneficio" | CSV |
 | 10 | Registro de horas | `horas/` | "control de horas freelance", "time tracker" | CSV |
+| 11 | Unir y dividir PDF | `pdf/` | "unir pdf", "dividir pdf", "rotar pdf" | Más de 3 PDF, separar en ZIP |
+| 12 | Imagen a PDF | `imagen-a-pdf/` | "jpg a pdf", "convertir foto a pdf" | Más de 10 imágenes |
+| 13 | Sueldo neto España 2026 | `sueldo-neto/` | "calculadora sueldo neto", "bruto a neto" | (anuncios) |
+| 14 | Finiquito e indemnización | `finiquito/` | "calcular finiquito", "indemnización despido" | (anuncios) |
+| 15 | Aguinaldo México 2026 | `aguinaldo/` | "calcular aguinaldo" (pico en nov–dic) | (anuncios) |
+| 16 | Liquidación Colombia 2026 | `liquidacion-colombia/` | "liquidación laboral", "cesantías", "prima" | (anuncios) |
+| 17 | Calculadora de IVA | `iva/` | "calcular iva", "quitar iva" | (anuncios) |
+| 18 | Conversor de unidades y divisas | `conversor/` | "convertir euros a dólares", "km a millas" | (anuncios) |
+| 19 | Calculadora de días | `dias/` | "días entre fechas", "días hábiles" | (anuncios) |
+| 20 | Generador de contraseñas | `contrasenas/` | "generador de contraseñas" | (anuncios) |
+
+**Actualizar cada año** (enero): parámetros fiscales en `sueldo-neto/` (escala de IRPF, Seguridad Social),
+`aguinaldo/` (UMA y tabla de ISR) y `liquidacion-colombia/` (SMMLV y auxilio de transporte). El título "2026" posiciona bien en Google: cámbialo a "2027".
 
 ## Cómo gana dinero
 
-1. **Pro (pago único de 4,99 €)**: desbloquea funciones Pro en las 10 apps.
+1. **Pro (pago único de 4,99 €)**: desbloquea funciones Pro en todas las apps.
 2. **Anuncios (AdSense)**: se muestran solo a usuarios gratis.
 3. **Donaciones**: un enlace de Ko-fi o PayPal en el pie de página.
 

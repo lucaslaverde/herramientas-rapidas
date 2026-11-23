@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de liquidación laboral Colombia 2026</title>
+<meta name="description" content="Calcula tu liquidación en Colombia 2026: cesantías, intereses a las cesantías, prima de servicios, vacaciones e indemnización por despido sin justa causa. Con el salario mínimo y el auxilio de transporte 2026.">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body data-app="liquidacion-colombia">
+<main class="wrap">
+  <section class="hero">
+    <h1>Liquidación laboral Colombia 2026</h1>
+    <p>Calcula lo que te deben pagar al terminar tu contrato: cesantías, intereses, prima, vacaciones e indemnización. Actualizada con el salario mínimo 2026 ($1.750.905) y el auxilio de transporte ($249.095).</p>
+  </section>
+  <div class="split">
+    <form class="card stack" id="f" onsubmit="return false">
+      <div><label>Salario mensual ($)</label><input name="salary" inputmode="numeric" value="2000000"></div>
+      <div class="grid cols-2">
+        <div class="field"><label>Fecha de inicio</label><input type="date" name="start"></div>
+        <div class="field"><label>Fecha de terminación</label><input type="date" name="end"></div>
+      </div>
+      <div><label>Motivo de terminación</label><select name="reason">
+        <option value="none">Renuncia o terminación con justa causa</option>
+        <option value="ind">Despido sin justa causa (contrato indefinido)</option>
+        <option value="fix">Despido sin justa causa (contrato a término fijo)</option>
+      </select></div>
+      <div id="fixBox" hidden><label>Fecha pactada de fin del contrato fijo</label><input type="date" name="fixEnd"></div>
+      <div class="grid cols-2">
+        <div class="field"><label>Días de vacaciones ya disfrutados</label><input name="vacUsed" inputmode="numeric" value="0"></div>
+        <div class="field"><label>Cesantías de años anteriores</label><select name="prev"><option value="1">Ya consignadas al fondo</option><option value="0">Pendientes (sumar todo el tiempo)</option></select></div>
+      </div>
+      <label class="check"><input type="checkbox" name="integral"> Salario integral (sin cesantías ni prima)</label>
+    </form>
+    <div class="stack">
+      <div class="grid cols-2">
+        <div class="stat"><div class="label">Total liquidación</div><div class="value ok" id="vt">–</div></div>
+        <div class="stat"><div class="label">Días trabajados</div><div class="value" id="vd">–</div></div>
+      </div>
+      <div class="card stack">
+        <h2>Desglose</h2>
+        <table><tbody id="bd"></tbody></table>
+        <p class="small muted" id="note"></p>
+      </div>
+      <div class="card small muted stack">
+        <strong style="color:var(--text)">Fórmulas (Código Sustantivo del Trabajo)</strong>
+        <div><b>Cesantías</b> = (salario + auxilio) × días ÷ 360 · <b>Intereses</b> = cesantías × días × 12 % ÷ 360 · <b>Prima</b> = (salario + auxilio) × días del semestre ÷ 360 · <b>Vacaciones</b> = salario × días trabajados ÷ 720 (15 días hábiles por año), menos los días disfrutados.</div>
+        <div><b>Indemnización</b> (art. 64 CST), contrato indefinido: con salario menor de 10 SMMLV, 30 días por el primer año y 20 por cada año adicional (proporcional); con 10 SMMLV o más, 20 y 15 días. Contrato fijo: los salarios del tiempo que faltaba. El auxilio de transporte se suma si ganas hasta 2 SMMLV ($3.501.810). Días calculados con el año comercial de 360 días.</div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script>
+(() => {
+  const { $, num, isoDate } = MA;
+  const f = $("#f");
+  const SMMLV = 1750905, AUX = 249095;
+  const cop = n => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(Math.round(n || 0));
+  const D = s => { const [a, b, c] = s.split("-").map(Number); return { y: a, m: b, d: c, date: new Date(a, b - 1, c) }; };
+  // días con año comercial de 360 días, ambos extremos incluidos
+  const d360 = (a, b) => { const da = Math.min(a.d, 30), db = Math.min(b.d, 30); return (b.y - a.y) * 360 + (b.m - a.m) * 30 + (db - da) + 1; };
+  const t = new Date();
+  f.end.value = isoDate(t);
+  f.start.value = `${t.getFullYear() - 2}-02-01`;
+  f.fixEnd.value = `${t.getFullYear() + 1}-01-31`;
+
+  function calc() {
+    $("#fixBox").hidden = f.reason.value !== "fix";
+    if (!f.start.value || !f.end.value) return;
+    const s = D(f.start.value), e = D(f.end.value), sal = num(f.salary.value), integral = f.integral.checked;
+    if (e.date < s.date || sal <= 0) { $("#bd").innerHTML = `<tr><td class="danger-t">Revisa las fechas y el salario</td></tr>`; return; }
+    const aux = !integral && sal <= 2 * SMMLV ? AUX : 0, base = sal + aux;
+    const total = d360(s, e);
+
+    // cesantías: desde el 1 de enero del año de terminación (si las anteriores ya se consignaron)
+    const yearStart = { y: e.y, m: 1, d: 1 };
+    const fromCes = f.prev.value === "1" && s.date < new Date(e.y, 0, 1) ? yearStart : s;
+    const dCes = d360(fromCes, e);
+    // prima: desde el inicio del semestre en curso
+    const semStart = e.m <= 6 ? { y: e.y, m: 1, d: 1 } : { y: e.y, m: 7, d: 1 };
+    const fromPrima = s.date > new Date(semStart.y, semStart.m - 1, 1) ? s : semStart;
+    const dPrima = d360(fromPrima, e);
+
+    const ces = integral ? 0 : base * dCes / 360;
+    const intCes = integral ? 0 : ces * dCes * 0.12 / 360;
+    const prima = integral ? 0 : base * dPrima / 360;
+    const vacDays = Math.max(0, total * 15 / 360 - num(f.vacUsed.value));
+    const vac = sal / 30 * vacDays;
+
+    let ind = 0, indTxt = "";
+    if (f.reason.value === "ind") {
+      const years = total / 360, high = sal >= 10 * SMMLV, first = high ? 20 : 30, next = high ? 15 : 20;
+      const days = years <= 1 ? first : first + next * (years - 1);
+      ind = sal / 30 * days; indTxt = `${days.toFixed(1).replace(".", ",")} días de salario`;
+    } else if (f.reason.value === "fix" && f.fixEnd.value) {
+      const fe = D(f.fixEnd.value); const rest = fe.date > e.date ? d360(e, fe) - 1 : 0;
+      ind = sal / 30 * rest; indTxt = `${rest} días que faltaban del contrato`;
+    }
+    const sum = ces + intCes + prima + vac + ind;
+    $("#vt").textContent = cop(sum); $("#vd").textContent = total;
+    $("#bd").innerHTML = [
+      ...(integral ? [] : [[`Cesantías (${dCes} días)`, ces], [`Intereses sobre cesantías`, intCes], [`Prima de servicios (${dPrima} días)`, prima]]),
+      [`Vacaciones (${vacDays.toFixed(2).replace(".", ",")} días)`, vac],
+      ...(ind ? [[`Indemnización (${indTxt})`, ind]] : [])
+    ].map(([l, v]) => `<tr><td>${l}</td><td class="num">${cop(v)}</td></tr>`).join("") +
+      `<tr><td><b>Total</b></td><td class="num"><b class="ok">${cop(sum)}</b></td></tr>`;
+    $("#note").textContent = aux ? `Se incluye el auxilio de transporte (${cop(AUX)}) en la base de cesantías y prima.` : (integral ? "Con salario integral, las prestaciones ya están incluidas en el salario." : "Tu salario supera 2 SMMLV: no se incluye auxilio de transporte.");
+  }
+  f.addEventListener("input", calc);
+  calc();
+})();
+</script>
+</body>
+</html>
