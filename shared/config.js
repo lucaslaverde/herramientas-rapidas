@@ -3,7 +3,7 @@
 // =====================================================================
 window.MA_CONFIG = {
   brand: "Herramientas Rápidas",
-  siteUrl: "https://tu-dominio.com",        // pon aquí tu dominio cuando lo publiques
+  siteUrl: "https://lucaslaverde.github.io/herramientas-rapidas",        // pon aquí tu dominio cuando lo publiques
 
   // ---- Versión Pro (pago único) ----
   proPrice: "4,99 €",

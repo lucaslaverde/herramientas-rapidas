@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /tools/
-Sitemap: https://tu-dominio.com/sitemap.xml
+Sitemap: https://lucaslaverde.github.io/herramientas-rapidas/sitemap.xml
