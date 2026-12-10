@@ -4,3 +4,7 @@ tools/codigos-privados.txt
 .netlify
 node_modules
 deploy.log
+.env*
+*.pem
+*.key
+secretos/
